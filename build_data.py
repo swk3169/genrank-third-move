@@ -42,19 +42,16 @@ def main():
                 {"language": "ko", "slugs": ",".join(slugs[i:i + 50])})
         results.extend(d.get("results", []))
         time.sleep(2)
-    latest = max(r["week_start"] for r in results)
+    sys.path.insert(0, str(ROOT))
+    from server import analyze_answers
+    latest, stats = analyze_answers(results)
     current = [r for r in results if r.get("week_start") == latest]
     answers = [x["response_text"] for r in current
                for x in r.get("responses", []) if x.get("response_text")]
-    def count(pat):
-        return sum(1 for a in answers if re.search(pat, a))
+    gangnam = stats["answers_mentioning_gangnam"]
+    price = stats["answers_with_price"]
     def pct(n):
         return round(n / len(answers) * 100, 1) if answers else 0
-    gangnam = count(r"강남|대치|목동")
-    price = count(r"\d[\d,]*\s*(만원|원)")
-    refund = count(r"환불|계약|위약")
-    commute = count(r"통학|거리|교통|버스|지하철")
-    peers = count(r"또래|친구|분위기")
     catmap = {c["key"]: c for c in cats}
     concerns = {}
     for name, (label, leaf) in CONCERNS.items():
@@ -71,18 +68,7 @@ def main():
     discovery = {
         "source": "GenRank.com", "week_start": latest,
         "methodology_version": "7.2", "measured_at": time.strftime("%Y-%m-%d"),
-        "stats": {
-            "education_questions": len(current), "education_answers": len(answers),
-            "models": 6, "questions_mentioning_gangnam": sum(1 for r in current if re.search(r"강남|대치|목동", r["question"]["text"])),
-            "answers_mentioning_gangnam": gangnam, "gangnam_pct": pct(gangnam),
-            "answers_with_price": price, "price_pct": pct(price),
-            "answers_with_refund": refund, "refund_pct": pct(refund),
-            "answers_with_commute": commute, "commute_pct": pct(commute),
-            "answers_with_peers": peers, "peers_pct": pct(peers),
-            "regions_total": len(regs), "seoul_districts_total": 25,
-            "note": f"{latest} 측정 주, 교육 서비스 전국 질문 {len(current)}개에 대한 "
-                    f"AI 답변 {len(answers)}개를 직접 분석했다.",
-        },
+        "stats": {**stats, "regions_total": len(regs)},
         "concerns": concerns,
         "regions": [{"slug": r["slug"], "name": r["name_ko"], "level": r["level"],
                      "leaves": [l["key"] for l in r["leaves"] if l["published"]]}

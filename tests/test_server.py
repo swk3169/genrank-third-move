@@ -12,6 +12,11 @@ def test_discovery_snapshot():
     assert s["answers_mentioning_gangnam"] == 174
     assert s["gangnam_pct"] == 31.9
     assert s["price_pct"] == 9.9
+    assert s["testprep_gangnam_pct"] == 60.3
+    assert s["gangnam_answers_price_pct"] == 6.3
+    assert s["model_gangnam_min_pct"] == 9.9
+    assert s["model_gangnam_max_pct"] == 46.2
+    assert s["shuttle_pct"] == 2.0
     assert d["concerns"]["testprep"]["regional_regions"] == 1
     assert d["concerns"]["testprep"]["seoul_districts"] == 0
     assert len(d["regions"]) == 84

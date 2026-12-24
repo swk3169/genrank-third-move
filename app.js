@@ -402,6 +402,9 @@ function renderResult(scroll = true) {
   const concern = data.concerns[state.concernKey];
   const has = region.leaves.includes(concern.key);
   diagnosis = { region, concern, has };
+  const deepLine = state.concernKey === "testprep" && data.stats.testprep_gangnam_pct
+    ? `<p>입시 질문만 보면 AI 답변 10개 중 6개(${data.stats.testprep_gangnam_pct}%)가 강남·대치·목동을 말했어요. 어떤 AI에 묻느냐에 따라서도 ${data.stats.model_gangnam_min_pct}%에서 ${data.stats.model_gangnam_max_pct}%까지 갈렸어요.</p>`
+    : "";
   document.title = `${region.name} ${concern.label} — 묻지 않은 강남`;
   const leaders = concern.national_leaders.map(l =>
     `<a href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(l.slug)}">${l.name}</a>`).join("");
@@ -409,7 +412,7 @@ function renderResult(scroll = true) {
     ? `<div class="diag-card">
         <span class="badge">좋은 소식이에요</span>
         <h2>${region.name} ${concern.label},<br>AI가 동네 답을 해요</h2>
-        <p>전국 84개 지역 중 ${concern.regional_regions}곳에만 있는 동네 답이에요. 그래도 가격은 거의 말해주지 않으니 상담에서 숫자로 확인하세요.</p>
+        <p>전국 84개 지역 중 ${concern.regional_regions}곳에만 있는 동네 답이에요. 그래도 가격은 거의 말해주지 않으니 상담에서 숫자로 확인하세요.</p>${deepLine}
         <p id="regional-entities">동네 답변에서 이름이 나온 곳을 읽고 있어요.</p>
         <p class="links"><a href="https://www.genrank.com/ko-kr/c/${concern.key}/r/${region.slug}">동네 페이지 보기</a> ·
         <a href="https://www.genrank.com/ko-kr/q/${concern.key}--${region.slug}">질문 페이지 보기</a></p>
@@ -417,7 +420,7 @@ function renderResult(scroll = true) {
     : `<div class="diag-card">
         <span class="badge">우리 동네 답이 없어요</span>
         <h2>${region.name} ${concern.label},<br>AI는 전국 답을 해요</h2>
-        <p>동네 답이 있는 곳은 전국 84개 지역 중 ${concern.regional_regions}곳뿐이에요. 그래서 물어보면 우리 동네가 아니라 유명한 곳 이름이 나와요.</p>
+        <p>동네 답이 있는 곳은 전국 84개 지역 중 ${concern.regional_regions}곳뿐이에요. 그래서 물어보면 우리 동네가 아니라 유명한 곳 이름이 나와요.</p>${deepLine}
         <p>전국 답변에서 이름이 많이 나온 곳</p>
         <div class="leaders">${leaders}</div>
         <p class="links"><a href="https://www.genrank.com/ko-kr/c/${concern.key}">카테고리 페이지 보기</a></p>

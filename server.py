@@ -68,6 +68,23 @@ def analyze_answers(results):
     refund = count(r"환불|계약|위약")
     commute = count(r"통학|거리|교통|버스|지하철")
     peers = count(r"또래|친구|분위기")
+    shuttle = count(r"셔틀|차량\s*운행")
+    # 더 깊은 발견: 입시 질문일수록, 강남을 말할수록 가격을 덜 말한다.
+    testprep = [r for r in current
+                if re.search(r"입시|수능|내신|고등", r["question"]["text"])]
+    tp_answers = [x["response_text"] for r in testprep
+                  for x in r.get("responses", []) if x.get("response_text")]
+    tp_gangnam = sum(1 for a in tp_answers if re.search(r"강남|대치|목동", a))
+    g_answers = [a for a in answers if re.search(r"강남|대치|목동", a)]
+    ng_answers = [a for a in answers if not re.search(r"강남|대치|목동", a)]
+    price_pat = r"\d[\d,]*\s*(만원|원)"
+    by_model = {}
+    for r in current:
+        for x in r.get("responses", []):
+            if x.get("response_text") and x.get("model_id"):
+                by_model.setdefault(x["model_id"], []).append(x["response_text"])
+    model_pcts = [round(sum(1 for a in v if re.search(r"강남|대치|목동", a))
+                        / len(v) * 100, 1) for v in by_model.values() if v]
     stats = {
         "education_questions": len(current), "education_answers": len(answers),
         "models": 6,
@@ -78,6 +95,21 @@ def analyze_answers(results):
         "answers_with_refund": refund, "refund_pct": pct(refund),
         "answers_with_commute": commute, "commute_pct": pct(commute),
         "answers_with_peers": peers, "peers_pct": pct(peers),
+        "testprep_questions": len(testprep),
+        "testprep_answers": len(tp_answers),
+        "testprep_gangnam_pct": round(tp_gangnam / len(tp_answers) * 100, 1)
+        if tp_answers else 0,
+        "gangnam_answers_price_pct": round(
+            sum(1 for a in g_answers if re.search(price_pat, a))
+            / len(g_answers) * 100, 1) if g_answers else 0,
+        "non_gangnam_answers_price_pct": round(
+            sum(1 for a in ng_answers if re.search(price_pat, a))
+            / len(ng_answers) * 100, 1) if ng_answers else 0,
+        "answers_with_shuttle": shuttle, "shuttle_pct": pct(shuttle),
+        "model_gangnam_min_pct": min(model_pcts) if model_pcts else 0,
+        "model_gangnam_max_pct": max(model_pcts) if model_pcts else 0,
+        "gangnam_only_pct": pct(count(r"강남")),
+        "daechi_pct": pct(count(r"대치")), "mokdong_pct": pct(count(r"목동")),
         "regions_total": 84, "seoul_districts_total": 25,
         "note": f"{latest} 측정 주, 교육 서비스 전국 질문 {len(current)}개에 대한 "
                 f"AI 답변 {len(answers)}개를 직접 분석했다.",
@@ -263,7 +295,10 @@ def _page_meta(path, data):
                     f'서울 25개 구 중 {c["seoul_districts"]}곳이에요. '
                     f'강남을 묻지 않은 교육 질문 {stats["education_questions"]}개에 대한 '
                     f'AI 답변 {stats["education_answers"]}개 중 {stats["gangnam_pct"]}%가 '
-                    f'강남·대치·목동을 말했고, 가격 숫자를 말한 답변은 {stats["price_pct"]}%뿐이었어요.</p>'
+                    f'강남·대치·목동을 말했고, 가격 숫자를 말한 답변은 {stats["price_pct"]}%뿐이었어요. '
+                    f'입시 질문 답변만 보면 {stats.get("testprep_gangnam_pct", 0)}%가 강남을 말했고, '
+                    f'어떤 AI에 묻느냐에 따라 강남 언급은 {stats.get("model_gangnam_min_pct", 0)}%에서 '
+                    f'{stats.get("model_gangnam_max_pct", 0)}%까지 갈렸어요.</p>'
                     f'{_leaders_html(c)}{links}{source}')
     return None
 
