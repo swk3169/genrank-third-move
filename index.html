@@ -37,6 +37,7 @@
       <p class="hint">동네와 고민, 딱 두 가지만 고르면<br>우리 집 결과 카드가 바로 나와요.</p>
       <div class="cta-wrap">
         <button class="cta" id="start" type="button" disabled>동네 정보를 불러오고 있어요…</button>
+        <button class="ghost map-open" id="map-open-hero" type="button" disabled>지도에서 보기</button>
         <button class="ghost retry" id="retry" type="button" hidden>다시 불러오기</button>
         <p class="fine">AI 답변 546개를 직접 분석했어요 · 출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> · <span id="week">2026-12-20 측정 주</span></p>
         <p class="fine" id="mode" role="status"></p>
@@ -47,10 +48,27 @@
       <p class="step-label">두 가지만 고르면 끝나요 · 1/2</p>
       <h2>어디 사세요?</h2>
       <p class="sub">AI가 우리 동네를 아는지 확인해요.</p>
+      <button class="ghost map-open" id="map-open-region" type="button">지도로 골라보기</button>
       <input id="region-search" type="search" placeholder="동네 이름 검색 (예: 양천구, 수원시)" autocomplete="off">
       <p class="label">많이 찾는 동네</p>
       <div class="chips" id="region-popular"></div>
       <div class="rows" id="region-list"></div>
+    </section>
+
+    <section class="screen" id="screen-map">
+      <p class="step-label">지도에서 보기</p>
+      <h2 id="map-title">우리 동네는<br>지도에 있을까요?</h2>
+      <p class="sub" id="map-message"></p>
+      <div class="chips map-chips" id="map-concerns" role="tablist" aria-label="고민 고르기"></div>
+      <div class="map-legend">
+        <span><i class="dot has"></i>동네 답이 있어요</span>
+        <span><i class="dot none"></i>동네 답이 없어요</span>
+      </div>
+      <div id="map-main" class="map-box"></div>
+      <p class="label map-seoul-label" id="map-seoul-label">서울 25개 구, 크게 보기</p>
+      <div id="map-seoul" class="map-box seoul"></div>
+      <p class="fine left">점을 누르면 그 동네 결과 카드로 바로 가요. 지역 84곳 모두 표시했어요.<br>출처: GenRank.com · <span id="map-week">2026-12-20 측정 주</span></p>
+      <button class="ghost" id="map-list" type="button">목록에서 고르기</button>
     </section>
 
     <section class="screen" id="screen-concern">
@@ -96,6 +114,7 @@
         <button class="ghost" id="copy" type="button">결과 링크 복사</button>
         <button class="ghost" id="ics" type="button">상담 일정 저장하기</button>
         <button class="ghost" id="again" type="button">다른 동네도 확인하기</button>
+        <button class="ghost" id="map-open-result" type="button">지도에서 다른 동네 보기</button>
       </div>
       <p class="fine center" id="copied" role="status"></p>
 

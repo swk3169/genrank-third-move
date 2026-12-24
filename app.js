@@ -32,17 +32,31 @@ const CHECKS = [
 ];
 
 const FLOW = ["hero", "region", "concern", "result"];
-let screen = "hero";
+let screen = "hero", mapReturn = "hero", mapConcern = "testprep";
 function show(name) {
   screen = name;
   document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === "screen-" + name));
   const i = FLOW.indexOf(name);
-  $("back").hidden = i === 0;
-  $("progress").hidden = i === 0;
-  $("progress-bar").style.width = (i / (FLOW.length - 1) * 100) + "%";
+  $("back").hidden = name === "hero";
+  $("progress").hidden = i <= 0;
+  if (i > 0) $("progress-bar").style.width = (i / (FLOW.length - 1) * 100) + "%";
   window.scrollTo({ top: 0 });
 }
-$("back").onclick = () => { const i = FLOW.indexOf(screen); if (i > 0) show(FLOW[i - 1]); };
+$("back").onclick = () => {
+  if (screen === "map") { show(mapReturn); return; }
+  const i = FLOW.indexOf(screen); if (i > 0) show(FLOW[i - 1]);
+};
+function openMap(from) {
+  if (!data) return;
+  mapReturn = from;
+  if (state.concernKey) mapConcern = state.concernKey;
+  renderMap();
+  show("map");
+}
+$("map-open-hero").onclick = () => openMap("hero");
+$("map-open-region").onclick = () => openMap("region");
+$("map-open-result").onclick = () => openMap("result");
+$("map-list").onclick = () => show("region");
 $("start").onclick = () => show(state.region ? "concern" : "region");
 $("retry").onclick = () => load();
 
@@ -69,8 +83,10 @@ async function load() {
     if (!r.ok) throw new Error(r.status);
     data = await r.json();
     $("week").textContent = data.week_start + " 측정 주";
+    $("map-week").textContent = data.week_start + " 측정 주";
     renderRegions(""); renderConcerns(); renderRefine(); renderChecks();
     $("start").disabled = false;
+    $("map-open-hero").disabled = false;
     $("start").textContent = "우리 동네 확인하기";
     applyRoute();
   } catch (e) {
@@ -91,6 +107,7 @@ function applyRoute() {
   if (parts[0] === "c") concernKey = parts[1];
   if (regionSlug) state.region = data.regions.find(r => r.slug === regionSlug) || null;
   if (concernKey && data.concerns[concernKey]) state.concernKey = concernKey;
+  if (parts[0] === "map") { openMap("hero"); return; }
   if (state.region && state.concernKey) { renderResult(); show("result"); }
   else if (state.region) { updateConcernTitle(); show("concern"); }
   else if (state.concernKey) show("region");
@@ -126,6 +143,136 @@ function renderRegions(q) {
   if (!list.children.length) list.innerHTML = '<p class="sub">찾는 동네가 없어요. 가까운 큰 지역을 골라주세요.</p>';
 }
 $("region-search").addEventListener("input", (e) => data && renderRegions(e.target.value.trim()));
+
+/* 지도 보기: 외부 지도 API 없이 한국 윤곽 SVG 위에 지역 84곳 점을 찍는다.
+   좌표는 각 지역 중심의 대략적인 위도·경도다. */
+const COORDS = {
+  busan:[35.18,129.08], chungbuk:[36.80,127.70], chungnam:[36.50,126.80],
+  daegu:[35.87,128.60], daejeon:[36.35,127.38], gangwon:[37.80,128.20],
+  gwangju:[35.16,126.85], gyeongbuk:[36.50,128.90], gyeonggi:[37.40,127.20],
+  gyeongnam:[35.30,128.30], incheon:[37.46,126.70], jeju:[33.38,126.55],
+  jeonbuk:[35.80,127.15], jeonnam:[34.90,126.90], sejong:[36.48,127.29],
+  seoul:[37.57,126.98], ulsan:[35.54,129.31],
+  asan:[36.79,127.00], "busan-haeundae":[35.16,129.16], "busan-seomyeon":[35.16,129.05],
+  changwon:[35.23,128.68], cheonan:[36.81,127.15], cheongju:[36.64,127.49],
+  chuncheon:[37.88,127.73], "daegu-suseong":[35.86,128.63], "daejeon-dunsan":[36.36,127.33],
+  gangneung:[37.75,128.88], "gg-ansan":[37.32,126.83], "gg-anyang":[37.39,126.95],
+  "gg-bucheon":[37.50,126.77], "gg-bundang":[37.38,127.12], "gg-dongtan":[37.20,127.07],
+  "gg-gimpo":[37.62,126.72], "gg-gunpo":[37.36,126.93], "gg-guri":[37.59,127.13],
+  "gg-gwangmyeong":[37.48,126.86], "gg-hanam":[37.54,127.21], "gg-ilsan":[37.66,126.83],
+  "gg-namyangju":[37.64,127.22], "gg-paju":[37.76,126.78], "gg-pyeongtaek":[36.99,127.11],
+  "gg-siheung":[37.38,126.80], "gg-suwon":[37.26,127.03], "gg-uijeongbu":[37.74,127.05],
+  "gg-yongin":[37.24,127.18], gimhae:[35.23,128.89], gumi:[36.12,128.34],
+  "gwangju-sangmu":[35.15,126.89], iksan:[35.95,126.95], "incheon-bupyeong":[37.51,126.72],
+  "incheon-songdo":[37.41,126.68], jeonju:[35.82,127.15], jinju:[35.18,128.11],
+  mokpo:[34.81,126.39], pohang:[36.02,129.37], suncheon:[34.95,127.49],
+  wonju:[37.34,127.92], yangsan:[35.34,129.04], yeosu:[34.76,127.66],
+  "seoul-dobong":[37.67,127.05], "seoul-dongdaemun":[37.57,127.04],
+  "seoul-dongjak":[37.51,126.94], "seoul-eunpyeong":[37.60,126.93],
+  "seoul-gangbuk":[37.64,127.01], "seoul-gangdong":[37.53,127.12],
+  "seoul-gangnam":[37.50,127.05], "seoul-gangseo":[37.55,126.85],
+  "seoul-geumcheon":[37.46,126.90], "seoul-guro":[37.50,126.89],
+  "seoul-gwanak":[37.48,126.95], "seoul-gwangjin":[37.54,127.08],
+  "seoul-jongno":[37.57,126.98], "seoul-jung":[37.56,127.00],
+  "seoul-jungnang":[37.61,127.09], "seoul-mapo":[37.56,126.91],
+  "seoul-nowon":[37.65,127.08], "seoul-seocho":[37.48,127.03],
+  "seoul-seodaemun":[37.58,126.94], "seoul-seongbuk":[37.59,127.02],
+  "seoul-seongdong":[37.56,127.04], "seoul-songpa":[37.51,127.11],
+  "seoul-yangcheon":[37.52,126.87], "seoul-yeongdeungpo":[37.53,126.90],
+  "seoul-yongsan":[37.53,126.97],
+};
+const KOREA_OUTLINE = [
+  [126.60,38.30],[127.00,38.60],[127.90,38.55],[128.35,38.30],[128.60,38.15],
+  [128.90,37.70],[129.05,37.30],[129.35,36.90],[129.40,36.40],[129.25,35.90],
+  [129.15,35.50],[129.05,35.15],[128.75,34.95],[128.35,34.85],[127.95,34.75],
+  [127.60,34.65],[127.20,34.55],[126.85,34.60],[126.45,34.75],[126.35,35.05],
+  [126.55,35.45],[126.45,35.90],[126.65,36.35],[126.35,36.75],[126.45,37.05],
+  [126.30,37.35],[126.55,37.75],[126.60,38.30],
+];
+function projectMain(lat, lng) {
+  return [62 + (lng - 126.0) / 3.7 * 238, 16 + (38.75 - lat) / 5.55 * 392];
+}
+function projectSeoul(lat, lng) {
+  return [36 + (lng - 126.80) / 0.38 * 288, 26 + (37.72 - lat) / 0.31 * 208];
+}
+function mapDot(reg, x, y, r, concern) {
+  const has = reg.leaves.includes(concern.key);
+  const label = `${reg.name} ${concern.label}, 동네 답 ${has ? "있어요" : "없어요"}`;
+  return `<g class="map-dot ${has ? "has" : "none"}" data-slug="${reg.slug}" role="button" tabindex="0" aria-label="${label}">` +
+    `<circle class="hit" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="15"></circle>` +
+    `<circle class="pin" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"></circle>` +
+    `<title>${label}</title></g>`;
+}
+function renderMap() {
+  const concern = data.concerns[mapConcern];
+  const chips = $("map-concerns"); chips.innerHTML = "";
+  for (const [key, label] of CONCERNS) {
+    const b = document.createElement("button");
+    b.className = "chip" + (key === mapConcern ? " selected" : "");
+    b.type = "button"; b.textContent = label;
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", key === mapConcern ? "true" : "false");
+    b.onclick = () => { mapConcern = key; renderMap(); };
+    chips.appendChild(b);
+  }
+  const total = data.regions.length;
+  $("map-title").innerHTML = concern.regional_regions <= 3
+    ? `${concern.label} 동네 답은<br>거의 없어요`
+    : `${concern.label} 동네 답,<br>어디에 있을까요?`;
+  $("map-message").textContent =
+    `전국 ${total}곳 중 ${concern.regional_regions}곳에만 동네 답이 있어요. ` +
+    `서울 25개 구는 ${concern.seoul_districts}곳이에요. 파란 점을 눌러보세요.`;
+  $("map-seoul-label").textContent =
+    `서울 25개 구 크게 보기 · 동네 답 ${concern.seoul_districts}곳`;
+
+  const outline = KOREA_OUTLINE.map(([lng, lat]) => projectMain(lat, lng).map(v => v.toFixed(1)).join(",")).join(" ");
+  const [jx, jy] = projectMain(33.38, 126.55);
+  const main = data.regions.filter(r => !r.slug.startsWith("seoul-") && r.slug !== "seoul");
+  const seoulSido = data.regions.find(r => r.slug === "seoul");
+  let dots = [...main].sort((a,b)=>a.leaves.includes(concern.key)-b.leaves.includes(concern.key)).map(reg => {
+    const c = COORDS[reg.slug]; if (!c) return "";
+    const [x, y] = projectMain(c[0], c[1]);
+    return mapDot(reg, x, y, reg.level === "sido" ? 6 : 4.5, concern);
+  }).join("");
+  if (seoulSido) {
+    const [x, y] = projectMain(37.57, 126.98);
+    dots += mapDot(seoulSido, x, y, 8, concern) +
+      `<text class="map-label" x="${(x - 34).toFixed(1)}" y="${(y - 12).toFixed(1)}">서울은 아래 크게</text>`;
+  }
+  const daegu = data.regions.find(r => r.slug === "daegu");
+  if (mapConcern === "testprep" && daegu) {
+    const [x, y] = projectMain(35.87, 128.60);
+    dots += `<text class="map-label strong" x="${(x + 13).toFixed(1)}" y="${(y - 9).toFixed(1)}">대구만 있어요</text>`;
+  }
+  $("map-main").innerHTML =
+    `<svg viewBox="0 0 360 424" role="img" aria-label="전국 지도, ${concern.label} 동네 답이 있는 지역 표시">` +
+    `<polygon class="land" points="${outline}"></polygon>` +
+    `<ellipse class="land" cx="${jx.toFixed(1)}" cy="${jy.toFixed(1)}" rx="26" ry="11"></ellipse>` +
+    dots + `</svg>`;
+
+  const gu = data.regions.filter(r => r.slug.startsWith("seoul-"));
+  const guDots = [...gu].sort((a,b)=>a.leaves.includes(concern.key)-b.leaves.includes(concern.key)).map(reg => {
+    const c = COORDS[reg.slug]; if (!c) return "";
+    const [x, y] = projectSeoul(c[0], c[1]);
+    return mapDot(reg, x, y, 9, concern);
+  }).join("");
+  $("map-seoul").innerHTML =
+    `<svg viewBox="0 0 360 260" role="img" aria-label="서울 25개 구 지도, ${concern.label} 동네 답이 있는 구 표시">` +
+    `<rect class="land" x="18" y="10" width="324" height="240" rx="28"></rect>` +
+    `<path class="river" d="M18 168 C 110 140, 210 182, 342 138" fill="none"></path>` +
+    `<text class="map-label" x="292" y="166">한강</text>` + guDots + `</svg>`;
+
+  document.querySelectorAll(".map-dot").forEach(el => {
+    const go = () => {
+      const reg = data.regions.find(r => r.slug === el.dataset.slug);
+      if (!reg) return;
+      state.concernKey = mapConcern;
+      pickRegion(reg);
+    };
+    el.addEventListener("click", go);
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+  });
+}
 
 function optionButton(title, desc, onclick) {
   const b = document.createElement("button");

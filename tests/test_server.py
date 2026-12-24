@@ -37,3 +37,14 @@ def test_share_and_seo_assets():
     assert "rewrites" in (root / "vercel.json").read_text(encoding="utf-8")
     js = (root / "app.js").read_text(encoding="utf-8")
     assert "2024년 초중고 사교육비 조사" in js or "통계청" in html
+
+def test_map_view():
+    root = Path(__file__).parent.parent
+    html = (root / "index.html").read_text(encoding="utf-8")
+    js = (root / "app.js").read_text(encoding="utf-8")
+    assert 'id="screen-map"' in html and "지도에서 보기" in html
+    assert "서울 25개 구" in html and "대구만 있어요" in js
+    d = server.snapshot()
+    for reg in d["regions"]:
+        assert reg["slug"] in js, reg["slug"]
+    assert "/map" in (root / "vercel.json").read_text(encoding="utf-8")
