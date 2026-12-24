@@ -2,9 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>묻지 않은 강남 — AI에게 학원을 물으면 왜 강남이 나올까</title>
-<meta name="description" content="교육 질문 91개에는 강남이 한 번도 나오지 않는데, AI 답변 546개 중 31.9%가 강남·대치·목동을 말한다. 우리 동네 데이터가 있는지 확인하고, 세 번의 선택으로 기회비용 장부를 만든다. 출처: GenRank.com">
+<meta name="description" content="교육 질문 91개에는 강남이 한 번도 나오지 않는데, AI 답변 546개 중 31.9%가 강남·대치·목동을 말한다. 우리 동네 답이 있는지 1분 만에 확인하세요. 출처: GenRank.com">
 <meta property="og:title" content="묻지 않은 강남">
 <meta property="og:description" content="묻지 않았는데 강남이 나온다. 가격을 말하는 답변은 9.9%뿐이다.">
 <meta property="og:type" content="website">
@@ -12,79 +12,122 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"묻지 않은 강남","applicationCategory":"EducationApplication","inLanguage":"ko","description":"AI 교육 추천 답변의 강남 편향과 가격 누락을 보여주고 우리 동네 데이터 유무와 기회비용 장부를 만드는 도구. 출처: GenRank.com"}</script>
 </head>
 <body>
-<header>
-  <p class="kicker">맹모삼천지교, 세 번째 이사는 서울</p>
-  <h1>묻지 않은 강남</h1>
-  <p class="lede">AI에게 학원을 물으면, 우리 동네가 아니라 강남이 나온다.</p>
-  <p class="source">출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> · <span id="week">2026-12-20 측정 주</span> · 방법론 v7.2</p>
-  <p id="mode" class="mode" role="status"></p>
-</header>
-<main>
-  <section aria-label="데이터 발견">
-    <h2>먼저, 숫자</h2>
-    <p>교육 서비스 전국 질문 <strong>91개</strong>를 AI 6곳이 답한 <strong>546개</strong> 답변을 직접 분석했다. 질문에는 서울·강남·대치·목동이 <strong>한 번도</strong> 나오지 않는다.</p>
-    <div class="numbers">
-      <div><strong>31.9%</strong><span>답변 546개 중 174개가 강남·대치·목동을 말한다</span></div>
-      <div><strong>9.9%</strong><span>가격 숫자를 말하는 답변은 54개뿐이다</span></div>
-      <div><strong>84곳 중 1곳</strong><span>입시학원 지역 질문이 있는 지역은 대구뿐이다. 서울 25개 구는 0곳</span></div>
-      <div><strong>12.8%</strong><span>또래·친구·분위기를 말하는 답변</span></div>
-    </div>
-    <p class="note">환불·계약을 말한 답변 14.5%, 통학·거리·교통을 말한 답변 17.9%. AI는 어디가 유명한지는 말하지만, 얼마인지와 어떻게 다닐지는 잘 말하지 않는다.</p>
-  </section>
-  <section aria-label="우리 동네 진단">
-    <h2>우리 동네는 답에 있는가</h2>
-    <label>사는 지역 <select id="region"></select></label>
-    <label>고민
-      <select id="concern">
-        <option value="testprep">입시학원</option><option value="english">영어학원</option>
-        <option value="math">수학학원</option><option value="tutoring">과외</option>
-        <option value="childcare">어린이집·유치원</option><option value="art">미술학원</option>
-        <option value="studycafe">스터디카페</option>
-      </select>
-    </label>
-    <label>아이 나이
-      <select id="age"><option value="7">7세</option><option value="10" selected>10세</option><option value="13">13세</option><option value="16">16세</option></select>
-    </label>
-    <label>한 달 교육 예산
-      <select id="budget"><option value="200000">20만 원</option><option value="500000" selected>50만 원</option><option value="1000000">100만 원</option><option value="2000000">200만 원</option></select>
-    </label>
-    <button id="diagnose" type="button">우리 동네 진단하기</button>
-    <div id="diagnosis" hidden aria-live="polite"></div>
-  </section>
-  <section id="game" hidden aria-label="세 번의 선택">
-    <h2>세 번의 선택, 하나의 장부</h2>
-    <p id="round" class="round"></p>
-    <h3 id="question"></h3>
-    <div id="choices"></div>
-  </section>
-  <section id="ledger" hidden aria-label="기회비용 장부">
-    <h2>기회비용 장부</h2>
-    <p class="note">가는 비용은 보이고, 가지 않는 비용은 보이지 않는다. 그래서 둘 다 숫자로 적는다. 아래 금액은 선택을 비교하기 위한 가정이며 실제 학원비가 아니다.</p>
-    <table>
-      <thead><tr><th>선택</th><th>월 비용</th><th>월 시간</th><th>포기한 것</th></tr></thead>
-      <tbody id="ledger-body"></tbody>
-      <tfoot><tr><th>합계</th><th id="total-money"></th><th id="total-time"></th><th id="total-note"></th></tr></tfoot>
-    </table>
-  </section>
-  <section id="ending" hidden aria-label="결과">
-    <h2 id="ending-title"></h2>
-    <p id="ending-body"></p>
-    <h3>AI가 말하지 않은 것, 직접 확인할 것</h3>
-    <p class="note">가격을 말한 답변은 9.9%, 환불·계약을 말한 답변은 14.5%뿐이었다. 상담 전에 아래를 확인하세요.</p>
-    <ul id="checklist"></ul>
-    <p id="check-progress" role="status"></p>
-    <button id="share-card" type="button">공유 카드 이미지 만들기</button>
-    <button id="copy" type="button">결과 문장 복사</button>
-    <button id="ics" type="button">상담 일정 파일 받기</button>
-    <button id="again" type="button">다시 하기</button>
-    <p id="copied" role="status"></p>
-    <canvas id="card" width="1200" height="630" hidden></canvas>
-  </section>
-</main>
-<footer>
-  <p>AI가 추천한 순위는 품질이나 판매 순위가 아닙니다. 이 도구는 순위를 정답으로 쓰지 않고, 답에 무엇이 비어 있는지를 보여줍니다.</p>
-  <p>출처: GenRank.com · <a href="https://www.genrank.com/ko-kr/c/services-education">교육 서비스 카테고리</a> · 블로그 칼럼 「맹모삼천지교(孟母三遷之敎), 세 번째 이사는 서울」과 같은 질문에서 출발했습니다.</p>
-</footer>
+<div class="app">
+  <header class="topbar">
+    <button id="back" class="back" type="button" hidden aria-label="뒤로 가기">‹</button>
+    <span class="brand">묻지 않은 강남</span>
+    <span class="top-source">출처: GenRank.com</span>
+  </header>
+  <div id="progress" class="progress" hidden><i id="progress-bar"></i></div>
+
+  <main>
+    <!-- 첫 화면 -->
+    <section class="screen active" id="screen-hero">
+      <p class="eyebrow">AI에게 학원을 물어봤더니</p>
+      <h1>묻지 않았는데<br>강남이 나와요</h1>
+      <p class="sub">교육 질문 91개에는 강남이 한 번도 없었어요.<br>그런데 AI 답변의 <strong>31.9%</strong>가 강남·대치·목동을 말했어요.</p>
+      <div class="hero-card">
+        <div><strong>31.9%</strong><span>묻지 않은 강남을<br>말한 답변</span></div>
+        <div><strong>9.9%</strong><span>가격을 말한<br>답변</span></div>
+        <div><strong>84곳 중 1곳</strong><span>입시학원 지역 답이<br>있는 동네</span></div>
+      </div>
+      <p class="hint">우리 동네 답이 있는지, 1분이면 확인해요.</p>
+      <div class="cta-wrap">
+        <button class="cta" id="start" type="button">우리 동네 확인하기</button>
+        <p class="fine">출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> · <span id="week">2026-12-20 측정 주</span></p>
+        <p class="fine" id="mode" role="status"></p>
+      </div>
+    </section>
+
+    <!-- 지역 -->
+    <section class="screen" id="screen-region">
+      <h2>어디 사세요?</h2>
+      <p class="sub">사는 동네를 눌러주세요.</p>
+      <input id="region-search" type="search" placeholder="동네 이름 검색 (예: 양천구, 수원시)" autocomplete="off">
+      <p class="label">많이 찾는 동네</p>
+      <div class="chips" id="region-popular"></div>
+      <div class="rows" id="region-list"></div>
+    </section>
+
+    <!-- 고민 -->
+    <section class="screen" id="screen-concern">
+      <h2>어떤 학원이<br>고민이에요?</h2>
+      <p class="sub">하나만 골라주세요.</p>
+      <div class="options" id="concern-options"></div>
+    </section>
+
+    <!-- 나이 -->
+    <section class="screen" id="screen-age">
+      <h2>아이는 몇 살이에요?</h2>
+      <p class="sub">대략이면 돼요.</p>
+      <div class="options" id="age-options"></div>
+    </section>
+
+    <!-- 예산 -->
+    <section class="screen" id="screen-budget">
+      <h2>한 달에 얼마까지<br>괜찮아요?</h2>
+      <p class="sub">교육비로 쓸 수 있는 금액이에요.</p>
+      <div class="options" id="budget-options"></div>
+    </section>
+
+    <!-- 진단 -->
+    <section class="screen" id="screen-diagnosis">
+      <div id="diagnosis-card"></div>
+      <div class="cta-wrap">
+        <button class="cta" id="to-game" type="button">그래서 뭘 고를까요?</button>
+        <p class="fine">세 번만 고르면 돈과 시간을 계산해드려요.</p>
+      </div>
+    </section>
+
+    <!-- 선택 -->
+    <section class="screen" id="screen-game">
+      <p class="eyebrow" id="round-label"></p>
+      <h2 id="question"></h2>
+      <div class="options" id="choices"></div>
+      <p class="fine center">금액은 비교를 위한 가정이에요. 실제 학원비가 아니에요.</p>
+    </section>
+
+    <!-- 결과 -->
+    <section class="screen" id="screen-result">
+      <p class="eyebrow">우리 집 결과</p>
+      <h2 id="ending-title"></h2>
+      <div class="result-card">
+        <p class="result-label">한 달에</p>
+        <p class="result-big" id="result-money"></p>
+        <p class="result-sub" id="result-sub"></p>
+        <div class="ledger" id="ledger-rows"></div>
+      </div>
+      <p class="body" id="ending-body"></p>
+
+      <h3 class="section-title">상담 전에 이것만 확인하세요</h3>
+      <p class="sub small">AI 답변은 가격을 9.9%, 환불을 14.5%만 말했어요.</p>
+      <div class="checks" id="checklist"></div>
+      <p class="fine" id="check-progress" role="status"></p>
+
+      <div class="actions">
+        <button class="cta" id="share-card" type="button">공유 카드 만들기</button>
+        <button class="ghost" id="copy" type="button">결과 문장 복사</button>
+        <button class="ghost" id="ics" type="button">상담 일정 저장하기</button>
+        <button class="ghost" id="again" type="button">처음부터 다시</button>
+      </div>
+      <p class="fine center" id="copied" role="status"></p>
+      <canvas id="card" width="1200" height="630" hidden></canvas>
+
+      <details class="details">
+        <summary>숫자는 어디서 왔나요?</summary>
+        <p>교육 서비스 전국 질문 91개를 AI 6곳이 답한 546개 답변을 직접 분석했어요. 질문에는 서울·강남·대치·목동이 한 번도 나오지 않았어요.</p>
+        <ul>
+          <li>강남·대치·목동을 말한 답변 174개, 31.9%</li>
+          <li>가격 숫자를 말한 답변 54개, 9.9%</li>
+          <li>환불·계약 14.5% · 통학·거리 17.9% · 또래·분위기 12.8%</li>
+          <li>입시학원 지역 질문이 있는 지역은 전국 84곳 중 대구 1곳, 서울 25개 구는 0곳</li>
+        </ul>
+        <p>AI 추천 순위는 품질이나 판매 순위가 아니에요.</p>
+        <p>출처: GenRank.com · <a href="https://www.genrank.com/ko-kr/c/services-education">교육 서비스 카테고리</a></p>
+      </details>
+    </section>
+  </main>
+</div>
 <script src="app.js"></script>
 </body>
 </html>
