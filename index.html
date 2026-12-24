@@ -73,7 +73,7 @@
       <div id="map-main" class="map-box"></div>
       <p class="label map-seoul-label" id="map-seoul-label">서울 25개 구, 크게 보기</p>
       <div id="map-seoul" class="map-box seoul"></div>
-      <p class="fine left">점을 누르면 그 동네 결과 카드로 바로 가요. 지역 84곳 모두 표시했어요.<br>출처: GenRank.com · <span id="map-week">2026-12-20 측정 주</span></p>
+      <p class="fine left">점을 누르면 그 동네 결과 카드로 바로 가요. 지역 84곳 모두 표시했어요.<br>출처: <a id="map-source-link" href="https://www.genrank.com/ko-kr/c/services-education-test-prep">GenRank.com</a> · <span id="map-week">2026-12-20 측정 주</span></p>
       <button class="ghost" id="map-list" type="button">목록에서 고르기</button>
     </section>
 
@@ -106,6 +106,13 @@
         <p class="fine left" id="budget-note" role="status"></p>
       </div>
 
+      <h3 class="section-title">AI에게 이렇게 다시 물어보세요</h3>
+      <p class="sub small">강남 답을 피하고 우리 동네·가격·통학까지 한 번에 묻는 문장이에요.</p>
+      <div class="prompt-card">
+        <p id="ai-prompt"></p>
+        <button class="cta" id="copy-prompt" type="button">이 문장 복사하기</button>
+      </div>
+
       <h3 class="section-title">상담 전에 이것만 확인하세요</h3>
       <p class="sub small">AI 답변은 가격을 9.9%, 환불을 14.5%만 말했어요. 나머지는 직접 물어봐야 해요.</p>
       <div class="checks" id="checklist"></div>
@@ -116,13 +123,15 @@
       <canvas id="card" class="share-preview" width="1080" height="1080" role="img" aria-label="공유 카드 미리보기"></canvas>
       <div class="actions">
         <a class="ghost link-button" id="naver-map" href="https://map.naver.com/p/search/%ED%95%99%EC%9B%90" target="_blank" rel="noopener">네이버 지도에서 우리 동네 학원 찾기</a>
-        <button class="ghost" id="copy-questions" type="button">상담할 때 물어볼 것 복사하기</button>
         <button class="cta" id="share-native" type="button">카드 보내기</button>
         <button class="ghost" id="share-card" type="button">이미지로 저장하기</button>
         <button class="ghost" id="copy" type="button">결과 링크 복사</button>
+        <details class="more-actions"><summary>다른 방법도 있어요</summary>
+        <button class="ghost" id="copy-questions" type="button">상담할 때 물어볼 것 복사하기</button>
         <button class="ghost" id="ics" type="button">상담 일정 저장하기</button>
         <button class="ghost" id="again" type="button">다른 동네도 확인하기</button>
         <button class="ghost" id="map-open-result" type="button">지도에서 다른 동네 보기</button>
+        </details>
       </div>
       <p class="fine center" id="copied" role="status"></p>
 

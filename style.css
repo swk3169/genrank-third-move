@@ -1,6 +1,6 @@
 :root{
-  --blue:#3182f6; --blue-dark:#1b64da; --ink:#191f28; --sub:#6b7684;
-  --line:#e5e8eb; --bg:#fff; --card:#f2f4f6; --soft:#e8f3ff;
+  --blue:#0f766e; --blue-dark:#0b5e57; --ink:#191f28; --sub:#6b7684;
+  --line:#e5e8eb; --bg:#fff; --card:#f2f4f6; --soft:#e7f3f0;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -115,7 +115,7 @@ input[type=search]:focus{box-shadow:0 0 0 2px var(--blue)}
 .details a{color:var(--blue-dark)}
 @media (min-width:481px){.app{box-shadow:0 0 40px rgba(0,0,0,.06)}}
 .hl{color:var(--blue-dark)}
-.proof{background:var(--soft);border-radius:20px;padding:20px 22px;margin:4px 0 24px}
+.proof{background:#fffaf0;border:1px dashed #d8c9a3;border-radius:20px;padding:20px 22px;margin:4px 0 24px}
 .proof p{margin:0;font-size:17px;line-height:1.55}
 .proof p+p{margin-top:10px}
 .proof span{color:var(--sub);font-size:14px}
@@ -158,7 +158,7 @@ input[type=search]:focus{box-shadow:0 0 0 2px var(--blue)}
 .map-seoul-label{margin-top:6px}
 #screen-map .ghost{margin-top:14px}
 .proof-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:6px 0}
-.proof-row+.proof-row{border-top:1px dashed #b9d6f8}
+.proof-row+.proof-row{border-top:1px dashed #d8c9a3}
 .proof-row span{font-size:15px;line-height:1.5;color:var(--ink)}
 .proof-row strong{font-size:34px;letter-spacing:-.03em;color:var(--blue-dark);white-space:nowrap}
 .proof-note{font-size:14px;color:var(--sub);margin:10px 0 0;line-height:1.55}
@@ -171,3 +171,13 @@ input[type=search]:focus{box-shadow:0 0 0 2px var(--blue)}
 button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .back{min-width:44px;min-height:44px}
 @media (prefers-reduced-motion:reduce){.screen{animation:none}.progress i{transition:none}}
+.prompt-card{background:var(--soft);border-radius:24px;padding:24px}
+.prompt-card p{font-size:17px;line-height:1.7;margin:0 0 18px;white-space:pre-line}
+.evidence-bars{margin:18px 0 4px}
+.evidence-row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:14px;margin-top:12px}
+.evidence-row b{color:var(--blue-dark)}
+.evidence-track{grid-column:1/-1;height:10px;background:#fff;border-radius:999px;overflow:hidden}
+.evidence-track i{display:block;height:100%;background:var(--blue);border-radius:999px}
+.evidence-track i.price{background:#f59f00}
+
+.more-actions{margin-top:4px}.more-actions summary{font-weight:700;padding:14px 4px;cursor:pointer}.more-actions .ghost{margin-top:10px}

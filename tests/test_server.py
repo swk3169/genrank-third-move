@@ -109,3 +109,23 @@ def test_next_actions_and_return_reason_in_app():
     assert "다음 측정은 일요일" in js
     assert "/map</loc>" in (root / "sitemap.xml").read_text(encoding="utf-8")
     assert "api/page" in (root / "vercel.json").read_text(encoding="utf-8")
+
+def test_ai_prompt_and_evidence_bars():
+    root = Path(__file__).parent.parent
+    html = (root / "index.html").read_text(encoding="utf-8")
+    js = (root / "app.js").read_text(encoding="utf-8")
+    assert "AI에게 이렇게 다시 물어보세요" in html and 'id="copy-prompt"' in html
+    assert "강남·대치·목동 학원은 빼고" in js
+    assert "월 수강료와 교재비·셔틀비" in js and "모르는 정보는 모른다고" in js
+    assert "evidenceBars" in js and "입시 답변에서 강남을 말한 비율" in js
+
+def test_app_js_ids_exist_in_html():
+    import re
+    root = Path(__file__).parent.parent
+    html = (root / "index.html").read_text(encoding="utf-8")
+    js = (root / "app.js").read_text(encoding="utf-8")
+    dynamic = {"regional-entities", "ssr-summary"}  # JS/SSR이 만드는 요소
+    for el_id in sorted(set(re.findall(r'\$\("([^"]+)"\)', js)) - dynamic):
+        assert f'id="{el_id}"' in html, el_id
+    assert "CHECKS_BY_CONCERN" in js and "nearGangnam" in js
+    assert "AI는 우리 동네를 몰라요" not in js

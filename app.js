@@ -23,6 +23,11 @@ const AGES = [[7, "7세 이하"], [8, "초등 저학년"], [11, "초등 고학�
 const BUDGETS = [[200000, "20만 원 이하"], [500000, "50만 원쯤"], [1000000, "100만 원쯤"], [2000000, "200만 원 이상"]];
 const POPULAR = ["seoul-yangcheon", "seoul-gangnam", "seoul-seocho", "seoul-songpa",
   "gg-bundang", "gg-suwon", "busan-haeundae", "daegu-suseong"];
+const CHECKS_BY_CONCERN = {
+  childcare: ["월 보육료와 특별활동비를 숫자로 받았나요?","등하원 시간과 연장 돌봄 조건을 확인했나요?","아이와 함께 교실과 놀이 공간을 봤나요?","선생님 한 분이 몇 명을 보는지 들었나요?","그만둘 때 환불 조건을 문서로 받았나요?","우리 동네 다른 곳과 비교해봤나요?"],
+  studycafe: ["한 달 이용료와 시간권 가격을 숫자로 받았나요?","밤늦게까지 안전하게 오갈 수 있나요?","좌석과 소음, 화장실 상태를 직접 봤나요?","환불과 기간 연장 조건을 확인했나요?","시험 기간에도 자리가 있는지 물어봤나요?","우리 동네 다른 곳과 비교해봤나요?"],
+};
+function checks() { return CHECKS_BY_CONCERN[state.concernKey] || CHECKS; }
 const CHECKS = [
   "월 수강료, 교재비, 셔틀비를 숫자로 받았나요?",
   "환불 규정과 그만둘 때 조건을 문서로 받았나요?",
@@ -339,7 +344,7 @@ function renderChecks() {
   const box = $("checklist"); box.innerHTML = "";
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem(checkKey() || "") || "[]"); } catch (e) {}
-  CHECKS.forEach((c, i) => {
+  checks().forEach((c, i) => {
     const label = document.createElement("label");
     label.className = "check" + (saved.includes(i) ? " done" : "");
     label.innerHTML = `<input type="checkbox"${saved.includes(i) ? " checked" : ""}><span>${c}</span>`;
@@ -348,13 +353,13 @@ function renderChecks() {
       const doneIdx = [...box.querySelectorAll("input")]
         .map((el, j) => el.checked ? j : -1).filter(j => j >= 0);
       $("check-progress").textContent = doneIdx.length
-        ? `${doneIdx.length} / ${CHECKS.length} 확인했어요.` : "";
+        ? `${doneIdx.length} / ${checks().length} 확인했어요.` : "";
       try { if (checkKey()) localStorage.setItem(checkKey(), JSON.stringify(doneIdx)); } catch (err) {}
     };
     box.appendChild(label);
   });
   const done = box.querySelectorAll("input:checked").length;
-  $("check-progress").textContent = done ? `${done} / ${CHECKS.length} 확인했어요.` : "";
+  $("check-progress").textContent = done ? `${done} / ${checks().length} 확인했어요.` : "";
 }
 
 function baseFee() {
@@ -397,6 +402,32 @@ function currentScenario() {
   return scenarios().find(s => s.key === scenarioKey) || scenarios()[0];
 }
 
+function aiPrompt() {
+  const region = state.region, concern = data.concerns[state.concernKey];
+  const age = AGES.find(([v]) => v === state.age);
+  const budget = BUDGETS.find(([v]) => v === state.budget);
+  const who = age ? `${age[1]} 아이가 다닐 ` : "";
+  const money = budget ? `한 달 교육비는 ${budget[1]}까지 생각하고 있어요. ` : "";
+  const nearGangnam = ["seoul-gangnam", "seoul-seocho", "seoul-yangcheon"].includes(region.slug);
+  const scope = nearGangnam
+    ? `${region.name} 안에서 실제로 다닐 수 있는 곳만 추천해 주세요.`
+    : `강남·대치·목동 학원은 빼고, ${region.name} 안에서 실제로 다닐 수 있는 곳만 추천해 주세요.`;
+  return `${region.name}에서 ${who}${concern.label}를 찾고 있어요. ${money}` + scope + `\n` +
+    `각 곳마다 월 수강료와 교재비·셔틀비, 집에서 걸리는 시간, 환불 조건, 반 친구들 분위기를 숫자와 근거로 알려주세요. ` +
+    `모르는 정보는 모른다고 말하고, 상담에서 확인할 질문도 함께 적어주세요.`;
+}
+function evidenceBars() {
+  const s = data.stats;
+  const rows = [
+    ["강남·대치·목동을 말한 답변", s.gangnam_pct, ""],
+    ["가격 숫자를 말한 답변", s.price_pct, "price"],
+  ];
+  if (state.concernKey === "testprep" && s.testprep_gangnam_pct)
+    rows.unshift(["입시 답변에서 강남을 말한 비율", s.testprep_gangnam_pct, ""]);
+  return `<div class="evidence-bars" aria-label="답변 분석 근거">` + rows.map(([label, pct, cls]) =>
+    `<div class="evidence-row"><span>${label}</span><b>${pct}%</b>` +
+    `<span class="evidence-track"><i class="${cls}" style="width:${Math.min(100, pct)}%"></i></span></div>`).join("") + `</div>`;
+}
 function renderResult(scroll = true) {
   const region = state.region;
   const concern = data.concerns[state.concernKey];
@@ -412,7 +443,7 @@ function renderResult(scroll = true) {
     ? `<div class="diag-card">
         <span class="badge">좋은 소식이에요</span>
         <h2>${region.name} ${concern.label},<br>AI가 동네 답을 해요</h2>
-        <p>전국 84개 지역 중 ${concern.regional_regions}곳에만 있는 동네 답이에요. 그래도 가격은 거의 말해주지 않으니 상담에서 숫자로 확인하세요.</p>${deepLine}
+        <p>전국 84개 지역 중 ${concern.regional_regions}곳에만 있는 동네 답이에요. 그래도 가격은 거의 말해주지 않으니 상담에서 숫자로 확인하세요.</p>${deepLine}${evidenceBars()}
         <p id="regional-entities">동네 답변에서 이름이 나온 곳을 읽고 있어요.</p>
         <p class="links"><a href="https://www.genrank.com/ko-kr/c/${concern.key}/r/${region.slug}">동네 페이지 보기</a> ·
         <a href="https://www.genrank.com/ko-kr/q/${concern.key}--${region.slug}">질문 페이지 보기</a></p>
@@ -420,7 +451,7 @@ function renderResult(scroll = true) {
     : `<div class="diag-card">
         <span class="badge">우리 동네 답이 없어요</span>
         <h2>${region.name} ${concern.label},<br>AI는 전국 답을 해요</h2>
-        <p>동네 답이 있는 곳은 전국 84개 지역 중 ${concern.regional_regions}곳뿐이에요. 그래서 물어보면 우리 동네가 아니라 유명한 곳 이름이 나와요.</p>${deepLine}
+        <p>동네 답이 있는 곳은 전국 84개 지역 중 ${concern.regional_regions}곳뿐이에요. 그래서 물어보면 우리 동네가 아니라 유명한 곳 이름이 나와요.</p>${deepLine}${evidenceBars()}
         <p>전국 답변에서 이름이 많이 나온 곳</p>
         <div class="leaders">${leaders}</div>
         <p class="links"><a href="https://www.genrank.com/ko-kr/c/${concern.key}">카테고리 페이지 보기</a></p>
@@ -439,17 +470,21 @@ function renderResult(scroll = true) {
   }
   const s = currentScenario();
   $("scenario-label").textContent = s.label;
-  $("result-money").textContent = won(s.money);
+  $("result-money").textContent = "약 " + won(s.money);
   $("result-sub").textContent = `1년이면 ${won(s.money * 12)} · 시간은 한 달 ${s.hours.toFixed(0)}시간쯤`;
   $("ledger-rows").innerHTML = s.rows.map(([k, v]) =>
     `<div class="ledger-row"><span>${k}</span><b>${typeof v === "number" ? won(v) : v}</b></div>`).join("") +
     `<div class="ledger-row"><span>대신 포기하는 것</span><b>${s.giveUp}</b></div>`;
   $("ending-body").textContent = s.body;
-  $("budget-note").textContent = state.budget
-    ? (s.money > state.budget
+  const mismatch = (state.concernKey === "testprep" && state.age === 7) ||
+    (state.concernKey === "childcare" && state.age >= 14);
+  $("budget-note").textContent = [
+    mismatch ? "고른 나이와 고민이 보통 조합과 달라요. 금액은 참고만 해주세요." : "",
+    state.budget ? (s.money > state.budget
         ? `예산 ${won(state.budget)}보다 한 달 ${won(s.money - state.budget)} 더 들어요.`
-        : `예산 ${won(state.budget)} 안에 들어요.`)
-    : "";
+        : `예산 ${won(state.budget)} 안에 들어요.`) : "",
+  ].filter(Boolean).join(" ");
+  $("ai-prompt").textContent = aiPrompt();
   renderRefine();
   renderChecks();
   $("naver-map").href = "https://map.naver.com/p/search/" +
@@ -501,14 +536,14 @@ function drawCard(s) {
   const c = $("card"), ctx = c.getContext("2d");
   const region = state.region, concern = data.concerns[state.concernKey];
   ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, 1080, 1080);
-  ctx.fillStyle = "#3182f6"; ctx.fillRect(0, 0, 1080, 18);
+  ctx.fillStyle = "#0f766e"; ctx.fillRect(0, 0, 1080, 18);
   ctx.textAlign = "left";
-  ctx.fillStyle = "#3182f6"; ctx.font = "700 40px sans-serif";
+  ctx.fillStyle = "#0f766e"; ctx.font = "700 40px sans-serif";
   ctx.fillText("묻지 않은 강남", 80, 120);
   ctx.fillStyle = "#191f28"; ctx.font = "800 62px sans-serif";
   let y = wrap(ctx, diagnosis.has
     ? `${region.name} ${concern.label}, AI가 동네 답을 해요`
-    : `${region.name} ${concern.label}, AI는 우리 동네를 몰라요`, 80, 220, 920, 78);
+    : `${region.name} ${concern.label}, AI 답변은 전국 답으로 가요`, 80, 220, 920, 78);
   ctx.fillStyle = "#6b7684"; ctx.font = "500 38px sans-serif";
   ctx.fillText(s.label, 80, y + 50);
   ctx.fillStyle = "#191f28"; ctx.font = "800 150px sans-serif";
@@ -561,9 +596,11 @@ async function copyText(text, okMsg) {
 }
 $("copy").onclick = () => copyText(resultUrl(),
   "결과 링크를 복사했어요. 카톡에 붙여 넣어 보내세요.");
+$("copy-prompt").onclick = () => copyText(aiPrompt(),
+  "AI에게 물어볼 문장을 복사했어요. 쓰던 AI에 붙여 넣어 보세요.");
 $("copy-questions").onclick = () => copyText(
   `${state.region.name} ${data.concerns[state.concernKey].label} 상담 전에 확인할 것\n` +
-  CHECKS.map((c, i) => `${i + 1}. ${c}`).join("\n") +
+  checks().map((c, i) => `${i + 1}. ${c}`).join("\n") +
   `\n결과 카드: ${resultUrl()}`,
   "상담 질문을 복사했어요. 메모장이나 카톡에 붙여 넣어 두세요.");
 $("ics").onclick = () => {
@@ -575,7 +612,7 @@ $("ics").onclick = () => {
   const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:genrank-" + Date.now(),
     "DTSTAMP:" + stamp, "DTSTART:" + stamp,
     "SUMMARY:학원 상담 - 가격·환불·통학·또래 확인",
-    "DESCRIPTION:AI가 말하지 않은 것 확인: " + CHECKS.join(" / "),
+    "DESCRIPTION:AI가 말하지 않은 것 확인: " + checks().join(" / "),
     "END:VEVENT", "BEGIN:VEVENT", "UID:genrank-recheck-" + Date.now(),
     "DTSTAMP:" + stamp, "DTSTART:" + stamp2,
     "SUMMARY:묻지 않은 강남 - 다음 측정에서 우리 동네 답이 생겼는지 다시 보기",
