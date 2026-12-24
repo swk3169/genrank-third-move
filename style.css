@@ -181,3 +181,26 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
 .evidence-track i.price{background:#f59f00}
 
 .more-actions{margin-top:4px}.more-actions summary{font-weight:700;padding:14px 4px;cursor:pointer}.more-actions .ghost{margin-top:10px}
+
+/* 멘트·UX 개편: 3초 안에 읽히는 첫 화면, 엄지가 닿는 행동 버튼 */
+.eyebrow{margin-top:22px}
+h1{font-size:42px;line-height:1.18}
+#screen-hero .sub{margin-bottom:22px;font-size:18px}
+.proof{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:22px 18px;margin-bottom:12px}
+.proof-stat{text-align:center}
+.proof-stat strong{display:block;font-size:42px;line-height:1;letter-spacing:-.04em;color:var(--ink)}
+.proof-stat.hot strong{color:#d9480f}
+.proof-stat span{display:block;margin-top:9px;color:var(--sub);font-size:14px;line-height:1.45}
+.proof-arrow{font-size:28px;font-weight:800;color:#b0b8c1}
+.proof-note{margin:0 2px 18px}
+.hint{font-size:17px;line-height:1.55}
+.cta{box-shadow:0 10px 24px rgba(15,118,110,.22)}
+.cta-wrap{position:sticky;bottom:0;background:linear-gradient(to bottom,rgba(255,255,255,0),#fff 18%);padding-top:28px}
+.option{position:relative;padding-right:52px}
+.option::after{content:"›";position:absolute;right:22px;top:50%;transform:translateY(-50%);font-size:30px;color:#b0b8c1}
+.option:active{transform:scale(.99)}
+.chip{min-height:48px}
+.row{min-height:60px}
+.diag-card h2{font-size:29px;line-height:1.32}
+.result-big{font-size:44px}
+@media (max-width:380px){h1{font-size:38px}.proof-stat strong{font-size:36px}main{padding-left:20px;padding-right:20px}}

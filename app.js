@@ -11,13 +11,13 @@ const DEFAULT_BASE = 592000;
 const CONCERN_FACTOR = { testprep: 1.1, english: 0.75, math: 0.8, tutoring: 0.74, childcare: 0.76, art: 0.45, studycafe: 0.3 };
 const SEOUL_RATIO = 673000 / 474000;
 const CONCERNS = [
-  ["testprep", "입시학원", "중·고등 입시 준비"],
-  ["english", "영어학원", "영어 실력과 습관"],
-  ["math", "수학학원", "수학 선행과 복습"],
-  ["tutoring", "과외", "우리 아이에게 맞춘 1대1"],
-  ["childcare", "어린이집·유치원", "어린아이 돌봄과 교육"],
-  ["art", "미술학원", "미술과 창의력"],
-  ["studycafe", "스터디카페", "혼자 공부할 자리"],
+  ["testprep", "입시학원", "성적과 입시 때문에 알아보고 있어요"],
+  ["english", "영어학원", "말하기와 습관을 잡고 싶어요"],
+  ["math", "수학학원", "선행할지, 복습할지 고민이에요"],
+  ["tutoring", "과외", "우리 아이에게 딱 맞게 가르치고 싶어요"],
+  ["childcare", "어린이집·유치원", "안심하고 맡길 곳을 찾고 있어요"],
+  ["art", "미술학원", "즐겁게 그리고 표현하게 하고 싶어요"],
+  ["studycafe", "스터디카페", "집중해서 공부할 자리가 필요해요"],
 ];
 const AGES = [[7, "7세 이하"], [8, "초등 저학년"], [11, "초등 고학년"], [14, "중학생"], [17, "고등학생"]];
 const BUDGETS = [[200000, "20만 원 이하"], [500000, "50만 원쯤"], [1000000, "100만 원쯤"], [2000000, "200만 원 이상"]];
@@ -93,7 +93,7 @@ async function fetchJson(url, ms = 12000) {
 function nextMeasureText() {
   const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7));
   return `다음 측정은 일요일(${d.getMonth() + 1}월 ${d.getDate()}일)에 나와요. ` +
-    "그 뒤에 다시 보면 우리 동네 답이 생겼는지 알 수 있어요.";
+    "그 뒤에 다시 보면 우리 동네가 AI 답변에 나오는지 알 수 있어요.";
 }
 
 async function load() {
@@ -107,7 +107,7 @@ async function load() {
     renderRegions(""); renderConcerns(); renderRefine(); renderChecks();
     $("start").disabled = false;
     $("map-open-hero").disabled = false;
-    $("start").textContent = "우리 동네 확인하기";
+    $("start").textContent = "우리 동네도 그런지 보기";
     showSaved();
     applyRoute();
   } catch (e) {
@@ -139,7 +139,7 @@ function showSaved() {
     const saved = JSON.parse(localStorage.getItem("gangnam-last") || "null");
     if (!saved || !data.regions.some(r => r.slug === saved.region)) return;
     const b = $("saved");
-    b.textContent = `지난번 결과 다시 보기 · ${saved.regionName} ${saved.concernLabel}`;
+    b.textContent = `지난번에 본 ${saved.regionName} ${saved.concernLabel} 다시 보기`;
     b.hidden = false;
     b.onclick = () => { location.href = `/r/${saved.region}/${saved.concern}`; };
   } catch (e) { /* 저장 공간을 쓸 수 없어도 계속 진행 */ }
@@ -150,7 +150,7 @@ function pickRegion(reg) {
   else { updateConcernTitle(); show("concern"); }
 }
 function updateConcernTitle() {
-  if (state.region) $("concern-title").innerHTML = `${state.region.name}에서<br>가장 고민되는 학원은요?`;
+  if (state.region) $("concern-title").innerHTML = `${state.region.name},<br>어떤 학원이 고민이에요?`;
 }
 function renderRegions(q) {
   const pop = $("region-popular"); pop.innerHTML = "";
@@ -171,7 +171,7 @@ function renderRegions(q) {
     b.onclick = () => pickRegion(reg);
     list.appendChild(b);
   }
-  if (!list.children.length) list.innerHTML = '<p class="sub">찾는 동네가 없어요. 가까운 큰 지역을 골라주세요.</p>';
+  if (!list.children.length) list.innerHTML = '<p class="sub">그 동네는 아직 없어요. 가까운 큰 지역을 눌러주세요.</p>';
 }
 $("region-search").addEventListener("input", (e) => data && renderRegions(e.target.value.trim()));
 
@@ -228,7 +228,7 @@ function projectSeoul(lat, lng) {
 }
 function mapDot(reg, x, y, r, concern) {
   const has = reg.leaves.includes(concern.key);
-  const label = `${reg.name} ${concern.label}, 동네 답 ${has ? "있어요" : "없어요"}`;
+  const label = `${reg.name} ${concern.label}, AI 답변에 ${has ? "나와요" : "안 나와요"}`;
   return `<g class="map-dot ${has ? "has" : "none"}" data-slug="${reg.slug}" role="button" tabindex="0" aria-label="${label}">` +
     `<circle class="hit" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="15"></circle>` +
     `<circle class="pin" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"></circle>` +
@@ -248,14 +248,14 @@ function renderMap() {
   }
   const total = data.regions.length;
   $("map-title").innerHTML = concern.regional_regions <= 3
-    ? `${concern.label} 동네 답은<br>거의 없어요`
-    : `${concern.label} 동네 답,<br>어디에 있을까요?`;
+    ? `${concern.label}은<br>파란 동네가 거의 없어요`
+    : `${concern.label},<br>어느 동네가 파란색일까요?`;
   $("map-message").textContent =
-    `전국 ${total}곳 중 ${concern.regional_regions}곳에만 동네 답이 있어요. ` +
+    `전국 ${total}곳 중 ${concern.regional_regions}곳만 AI 답변에 나와요. ` +
     `서울 25개 구는 ${concern.seoul_districts}곳이에요. 파란 점을 눌러보세요.`;
   $("map-source-link").href = `https://www.genrank.com/ko-kr/c/${concern.key}`;
   $("map-seoul-label").textContent =
-    `서울 25개 구 크게 보기 · 동네 답 ${concern.seoul_districts}곳`;
+    `서울 25개 구 크게 보기 · 답변에 나오는 곳 ${concern.seoul_districts}곳`;
 
   const outline = KOREA_OUTLINE.map(([lng, lat]) => projectMain(lat, lng).map(v => v.toFixed(1)).join(",")).join(" ");
   const [jx, jy] = projectMain(33.38, 126.55);
@@ -274,10 +274,10 @@ function renderMap() {
   const daegu = data.regions.find(r => r.slug === "daegu");
   if (mapConcern === "testprep" && daegu) {
     const [x, y] = projectMain(35.87, 128.60);
-    dots += `<text class="map-label strong" x="${(x + 13).toFixed(1)}" y="${(y - 9).toFixed(1)}">대구만 있어요</text>`;
+    dots += `<text class="map-label strong" x="${(x + 13).toFixed(1)}" y="${(y - 9).toFixed(1)}">대구만 파래요</text>`;
   }
   $("map-main").innerHTML =
-    `<svg viewBox="0 0 360 424" role="img" aria-label="전국 지도, ${concern.label} 동네 답이 있는 지역 표시">` +
+    `<svg viewBox="0 0 360 424" role="img" aria-label="전국 지도, ${concern.label}이 AI 답변에 나오는 지역 표시">` +
     `<polygon class="land" points="${outline}"></polygon>` +
     `<ellipse class="land" cx="${jx.toFixed(1)}" cy="${jy.toFixed(1)}" rx="26" ry="11"></ellipse>` +
     dots + `</svg>`;
@@ -289,7 +289,7 @@ function renderMap() {
     return mapDot(reg, x, y, 9, concern);
   }).join("");
   $("map-seoul").innerHTML =
-    `<svg viewBox="0 0 360 260" role="img" aria-label="서울 25개 구 지도, ${concern.label} 동네 답이 있는 구 표시">` +
+    `<svg viewBox="0 0 360 260" role="img" aria-label="서울 25개 구 지도, ${concern.label}이 AI 답변에 나오는 구 표시">` +
     `<rect class="land" x="18" y="10" width="324" height="240" rx="28"></rect>` +
     `<path class="river" d="M18 168 C 110 140, 210 182, 342 138" fill="none"></path>` +
     `<text class="map-label" x="292" y="166">한강</text>` + guDots + `</svg>`;
@@ -372,30 +372,30 @@ function scenarios() {
   const seoul = region.slug.startsWith("seoul-");
   const commuteMin = seoul ? 40 : 90;
   return [
-    { key: "local", tab: "동네에서 찾기", label: "동네에서 찾으면 한 달에",
+    { key: "local", tab: "동네에서 다니기", label: "동네에서 다니면 한 달에",
       money: base, hours: 4,
       rows: [["학원비 (통계 기준 계산)", base], ["부모 시간", "한 달 4시간"]],
       giveUp: "유명한 브랜드 간판",
       body: diagnosis && diagnosis.has
-        ? "동네 답이 있으니 가까운 곳부터 상담해 보세요. 그래도 가격은 AI가 말해주지 않으니 숫자로 받아야 해요."
-        : "동네 답이 없으니 직접 발품으로 확인해야 해요. 유명한 이름보다 우리 아이에게 맞는 곳이 먼저예요." },
-    { key: "gangnam", tab: "강남으로 다니기", label: "강남·목동으로 다니면 한 달에",
+        ? "가까운 곳부터 상담해 보세요. 다만 학원비는 AI가 안 알려주니 숫자로 꼭 받아야 해요."
+        : "유명한 이름보다 우리 아이에게 맞는 곳이 먼저예요. 가까운 곳부터 직접 비교해 보세요." },
+    { key: "gangnam", tab: "강남까지 다니기", label: "강남·목동까지 다니면 한 달에",
       money: base * SEOUL_RATIO + 120000, hours: commuteMin * 2 * 12 / 60,
       rows: [["학원비 (서울 평균 비율 반영)", base * SEOUL_RATIO], ["교통비 (가정)", 120000],
              ["아이 통학 시간", `편도 약 ${commuteMin}분`]],
       giveUp: "아이의 저녁 시간",
-      body: "친구와 분위기를 사는 선택이에요. 다만 아이 저녁과 부모 시간이 함께 가요. 이 속도를 몇 년 유지할 수 있는지가 진짜 질문이에요." },
+      body: "친구와 분위기는 얻을 수 있어요. 대신 아이 저녁 시간도 함께 가요. 몇 년을 이렇게 다닐 수 있을지 먼저 생각해 보세요." },
     { key: "online", tab: "온라인으로 시작", label: "온라인으로 시작하면 한 달에",
       money: 140000 * (state.age && state.age >= 14 ? 1.3 : 1), hours: 8,
       rows: [["인터넷 강의 (통계 평균 14만 원 기준)", 140000 * (state.age && state.age >= 14 ? 1.3 : 1)],
              ["부모 확인 시간", "한 달 8시간"]],
       giveUp: "같은 반 친구와 선생님 눈",
-      body: "가장 싸게 시작할 수 있어요. 대신 친구는 화면 밖에 있어요. 아이가 혼자 앉아 있는 힘을 길러야 해요." },
+      body: "돈은 가장 적게 들어요. 대신 혼자 앉아 공부하는 습관을 부모가 함께 잡아줘야 해요." },
     { key: "make", tab: "동네에서 만들기", label: "동네에서 모임을 만들면 한 달에",
       money: base * 0.5, hours: 16,
       rows: [["학원비 절반 + 모임 비용 (계산)", base * 0.5], ["부모 시간", "한 달 16시간"]],
       giveUp: "부모의 주말 시간",
-      body: "강남으로 가지 않는 대신 부모 시간이 들어가요. 독서 모임, 친구 스터디, 도서관 습관. 아이 옆에 어떤 친구와 어른을 둘 것인가가 핵심이에요." },
+      body: "돈 대신 부모 시간이 들어가요. 독서 모임이나 친구 스터디처럼, 아이 옆에 좋은 친구와 어른을 두는 방법이에요." },
   ];
 }
 function currentScenario() {
@@ -419,8 +419,8 @@ function aiPrompt() {
 function evidenceBars() {
   const s = data.stats;
   const rows = [
-    ["강남·대치·목동을 말한 답변", s.gangnam_pct, ""],
-    ["가격 숫자를 말한 답변", s.price_pct, "price"],
+    ["강남을 말한 답변", s.gangnam_pct, ""],
+    ["학원비를 말한 답변", s.price_pct, "price"],
   ];
   if (state.concernKey === "testprep" && s.testprep_gangnam_pct)
     rows.unshift(["입시 답변에서 강남을 말한 비율", s.testprep_gangnam_pct, ""]);
@@ -434,27 +434,27 @@ function renderResult(scroll = true) {
   const has = region.leaves.includes(concern.key);
   diagnosis = { region, concern, has };
   const deepLine = state.concernKey === "testprep" && data.stats.testprep_gangnam_pct
-    ? `<p>입시 질문만 보면 AI 답변 10개 중 6개(${data.stats.testprep_gangnam_pct}%)가 강남·대치·목동을 말했어요. 어떤 AI에 묻느냐에 따라서도 ${data.stats.model_gangnam_min_pct}%에서 ${data.stats.model_gangnam_max_pct}%까지 갈렸어요.</p>`
+    ? `<p>입시 질문은 더 심해요. AI 답변 10개 중 6개(${data.stats.testprep_gangnam_pct}%)가 강남·대치·목동을 말했어요.</p>`
     : "";
   document.title = `${region.name} ${concern.label} — 묻지 않은 강남`;
   const leaders = concern.national_leaders.map(l =>
     `<a href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(l.slug)}">${l.name}</a>`).join("");
   $("diagnosis-card").innerHTML = has
     ? `<div class="diag-card">
-        <span class="badge">좋은 소식이에요</span>
-        <h2>${region.name} ${concern.label},<br>AI가 동네 답을 해요</h2>
-        <p>전국 84개 지역 중 ${concern.regional_regions}곳에만 있는 동네 답이에요. 그래도 가격은 거의 말해주지 않으니 상담에서 숫자로 확인하세요.</p>${deepLine}${evidenceBars()}
-        <p id="regional-entities">동네 답변에서 이름이 나온 곳을 읽고 있어요.</p>
-        <p class="links"><a href="https://www.genrank.com/ko-kr/c/${concern.key}/r/${region.slug}">동네 페이지 보기</a> ·
-        <a href="https://www.genrank.com/ko-kr/q/${concern.key}--${region.slug}">질문 페이지 보기</a></p>
+        <span class="badge">우리 동네가 나와요</span>
+        <h2>${region.name} ${concern.label},<br>AI 답변에 우리 동네가 나와요</h2>
+        <p>지역별로 확인한 84곳 중 동네 학원이 나온 곳은 ${concern.regional_regions}곳뿐이에요. 그래도 학원비는 거의 안 알려주니 상담에서 숫자로 확인하세요.</p>${deepLine}${evidenceBars()}
+        <p id="regional-entities">AI 답변에 나온 학원 이름을 불러오고 있어요.</p>
+        <p class="links"><a href="https://www.genrank.com/ko-kr/c/${concern.key}/r/${region.slug}">우리 동네 학원 보기</a> ·
+        <a href="https://www.genrank.com/ko-kr/q/${concern.key}--${region.slug}">AI에게 물은 질문 보기</a></p>
         <p>출처: GenRank.com · ${data.week_start} 측정 주</p></div>`
     : `<div class="diag-card">
-        <span class="badge">우리 동네 답이 없어요</span>
-        <h2>${region.name} ${concern.label},<br>AI는 전국 답을 해요</h2>
-        <p>동네 답이 있는 곳은 전국 84개 지역 중 ${concern.regional_regions}곳뿐이에요. 그래서 물어보면 우리 동네가 아니라 유명한 곳 이름이 나와요.</p>${deepLine}${evidenceBars()}
-        <p>전국 답변에서 이름이 많이 나온 곳</p>
+        <span class="badge">우리 동네가 안 나와요</span>
+        <h2>${region.name} ${concern.label},<br>AI 답변에 우리 동네가 없어요</h2>
+        <p>지역별로 확인한 84곳 중 동네 학원이 나온 곳은 ${concern.regional_regions}곳뿐이에요. 그래서 우리 동네 대신 유명한 동네 이름부터 나와요.</p>${deepLine}${evidenceBars()}
+        <p>대신 이런 이름이 자주 나와요</p>
         <div class="leaders">${leaders}</div>
-        <p class="links"><a href="https://www.genrank.com/ko-kr/c/${concern.key}">카테고리 페이지 보기</a></p>
+        <p class="links"><a href="https://www.genrank.com/ko-kr/c/${concern.key}">AI 답변 원본 보기</a></p>
         <p>출처: GenRank.com · ${data.week_start} 측정 주</p></div>`;
   if (has) loadRegional(concern, region);
 
@@ -510,15 +510,15 @@ async function loadRegional(concern, region) {
     const el = $("regional-entities");
     if (!el) return;
     if (d.entities && d.entities.length) {
-      el.innerHTML = "동네 답변에서 이름이 나온 곳<br><strong>" +
+      el.innerHTML = "AI 답변에 나온 곳<br><strong>" +
         d.entities.map(e => e.slug
           ? `<a href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(e.slug)}">${e.name}</a>`
           : e.name).join(", ") + "</strong>" +
         (d.week_start ? `<br>출처: GenRank.com · ${d.week_start} 측정 주` : "");
-    } else el.textContent = "동네 페이지에서 직접 확인할 수 있어요.";
+    } else el.textContent = "위 링크에서 AI 답변을 직접 확인할 수 있어요.";
   } catch (e) {
     const el = $("regional-entities");
-    if (el) el.textContent = "동네 페이지에서 직접 확인할 수 있어요.";
+    if (el) el.textContent = "위 링크에서 AI 답변을 직접 확인할 수 있어요.";
   }
 }
 
@@ -542,8 +542,8 @@ function drawCard(s) {
   ctx.fillText("묻지 않은 강남", 80, 120);
   ctx.fillStyle = "#191f28"; ctx.font = "800 62px sans-serif";
   let y = wrap(ctx, diagnosis.has
-    ? `${region.name} ${concern.label}, AI가 동네 답을 해요`
-    : `${region.name} ${concern.label}, AI 답변은 전국 답으로 가요`, 80, 220, 920, 78);
+    ? `${region.name} ${concern.label}, AI 답변에 우리 동네가 나와요`
+    : `${region.name} ${concern.label}, AI 답변에 우리 동네가 없어요`, 80, 220, 920, 78);
   ctx.fillStyle = "#6b7684"; ctx.font = "500 38px sans-serif";
   ctx.fillText(s.label, 80, y + 50);
   ctx.fillStyle = "#191f28"; ctx.font = "800 150px sans-serif";
@@ -553,8 +553,8 @@ function drawCard(s) {
   ctx.fillStyle = "#f2f4f6";
   ctx.beginPath(); ctx.roundRect(80, 830, 920, 130, 28); ctx.fill();
   ctx.fillStyle = "#191f28"; ctx.font = "600 36px sans-serif";
-  ctx.fillText("AI 답변 10개 중 3개는 묻지 않은 강남을 말했어요", 120, 885);
-  ctx.fillText("가격을 말한 답변은 10개 중 1개뿐이었어요", 120, 935);
+  ctx.fillText("강남은 묻지 않았는데, 답변 10개 중 3개가 말했어요", 120, 885);
+  ctx.fillText("학원비를 말한 답변은 10개 중 1개뿐이었어요", 120, 935);
   ctx.fillStyle = "#8b95a1"; ctx.font = "500 30px sans-serif";
   ctx.fillText("출처: GenRank.com · 2026-12-20 측정 주", 80, 1025);
 }
@@ -571,14 +571,14 @@ $("share-card").onclick = async () => {
 $("share-native").onclick = async () => {
   const blob = await cardBlob();
   const file = new File([blob], "묻지않은강남_결과카드.png", { type: "image/png" });
-  const text = `${state.region.name} ${data.concerns[state.concernKey].label} 결과 카드예요. ${resultUrl()}`;
+  const text = `강남 학원, 물어본 적 없죠? ${state.region.name} ${data.concerns[state.concernKey].label}도 확인해 봤어요. ${resultUrl()}`;
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({ files: [file], title: "묻지 않은 강남", text });
     } else if (navigator.share) {
       await navigator.share({ title: "묻지 않은 강남", text, url: resultUrl() });
     } else {
-      await copyText(resultUrl(), "결과 링크를 복사했어요. 카톡에 붙여 넣어 보내세요.");
+      await copyText(resultUrl(), "링크를 복사했어요. 카톡에 붙여 넣어 보내세요.");
     }
   } catch (e) { /* 사용자가 취소함 */ }
 };
@@ -595,13 +595,13 @@ async function copyText(text, okMsg) {
   }
 }
 $("copy").onclick = () => copyText(resultUrl(),
-  "결과 링크를 복사했어요. 카톡에 붙여 넣어 보내세요.");
+  "링크를 복사했어요. 카톡에 붙여 넣어 보내세요.");
 $("copy-prompt").onclick = () => copyText(aiPrompt(),
   "AI에게 물어볼 문장을 복사했어요. 쓰던 AI에 붙여 넣어 보세요.");
 $("copy-questions").onclick = () => copyText(
   `${state.region.name} ${data.concerns[state.concernKey].label} 상담 전에 확인할 것\n` +
   checks().map((c, i) => `${i + 1}. ${c}`).join("\n") +
-  `\n결과 카드: ${resultUrl()}`,
+  `\n다시 보기: ${resultUrl()}`,
   "상담 질문을 복사했어요. 메모장이나 카톡에 붙여 넣어 두세요.");
 $("ics").onclick = () => {
   const d = new Date(Date.now() + 7 * 86400000);
@@ -615,7 +615,7 @@ $("ics").onclick = () => {
     "DESCRIPTION:AI가 말하지 않은 것 확인: " + checks().join(" / "),
     "END:VEVENT", "BEGIN:VEVENT", "UID:genrank-recheck-" + Date.now(),
     "DTSTAMP:" + stamp, "DTSTART:" + stamp2,
-    "SUMMARY:묻지 않은 강남 - 다음 측정에서 우리 동네 답이 생겼는지 다시 보기",
+    "SUMMARY:묻지 않은 강남 - 우리 동네가 AI 답변에 나오는지 다시 보기",
     "DESCRIPTION:" + resultUrl(),
     "END:VEVENT", "END:VCALENDAR"].join("\r\n");
   const a = document.createElement("a");

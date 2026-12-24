@@ -223,7 +223,7 @@ def _leaders_html(concern):
     items = "".join(
         f'<li><a href="https://www.genrank.com/ko-kr/e/{urllib.parse.quote(l["slug"])}">'
         f'{_esc(l["name"])}</a></li>' for l in concern["national_leaders"])
-    return f"<p>전국 답변에서 이름이 많이 나온 곳</p><ul>{items}</ul>"
+    return f"<p>대신 자주 나오는 이름</p><ul>{items}</ul>"
 
 
 def _page_meta(path, data):
@@ -238,23 +238,23 @@ def _page_meta(path, data):
 
     if parts == ["map"]:
         rows = "".join(
-            f'<li><a href="/c/{k}">{_esc(concerns[k]["label"])}</a>: 동네 답이 있는 지역 '
+            f'<li><a href="/c/{k}">{_esc(concerns[k]["label"])}</a>: AI 답변에 나오는 지역 '
             f'{concerns[k]["regional_regions"]}곳, 서울 25개 구 중 '
             f'{concerns[k]["seoul_districts"]}곳</li>' for k in CONCERN_ORDER)
         return ("지도에서 보기 — 묻지 않은 강남",
-                "입시학원 동네 답은 전국 84곳 중 대구 1곳뿐이고 서울 25개 구는 0곳이에요. "
-                "고민별로 동네 답이 있는 지역을 지도에서 확인하세요. 출처: GenRank.com",
+                "입시학원은 전국 84곳 중 대구 1곳만 AI 답변에 나오고 서울 25개 구는 0곳이에요. "
+                "고민별로 AI 답변에 나오는 지역을 지도에서 확인하세요. 출처: GenRank.com",
                 "/map",
-                f"<h2>우리 동네는 지도에 있을까요?</h2><ul>{rows}</ul>{source}")
+                f"<h2>파란 동네만 AI 답변에 나와요</h2><ul>{rows}</ul>{source}")
     if len(parts) == 2 and parts[0] == "c" and parts[1] in concerns:
         c = concerns[parts[1]]
-        return (f'{c["label"]}, AI가 우리 동네를 알까요? — 묻지 않은 강남',
-                f'{c["label"]} 동네 답이 있는 지역은 전국 84곳 중 {c["regional_regions"]}곳, '
-                f'서울 25개 구 중 {c["seoul_districts"]}곳이에요. 동네를 고르면 결과 카드가 '
+        return (f'{c["label"]}, AI 답변에 우리 동네가 나올까요? — 묻지 않은 강남',
+                f'{c["label"]} AI 답변에 나오는 지역은 전국 84곳 중 {c["regional_regions"]}곳, '
+                f'서울 25개 구 중 {c["seoul_districts"]}곳이에요. 동네를 고르면 바로 '
                 f'바로 나와요. 출처: GenRank.com',
                 f'/c/{parts[1]}',
-                f'<h2>{_esc(c["label"])}, 동네 답은 어디에 있을까요?</h2>'
-                f'<p>동네 답이 있는 지역은 전국 84곳 중 {c["regional_regions"]}곳, '
+                f'<h2>{_esc(c["label"])}, 어느 동네가 AI 답변에 나올까요?</h2>'
+                f'<p>AI 답변에 나오는 지역은 전국 84곳 중 {c["regional_regions"]}곳, '
                 f'서울 25개 구 중 {c["seoul_districts"]}곳이에요.</p>'
                 f'{_leaders_html(c)}'
                 f'<p><a href="https://www.genrank.com/ko-kr/c/{c["key"]}">'
@@ -265,33 +265,33 @@ def _page_meta(path, data):
             rows = "".join(
                 f'<li><a href="/r/{reg["slug"]}/{k}">{_esc(reg["name"])} '
                 f'{_esc(concerns[k]["label"])}</a>: '
-                f'{"동네 답이 있어요" if concerns[k]["key"] in reg["leaves"] else "동네 답이 없어요"}'
+                f'{"AI 답변에 나와요" if concerns[k]["key"] in reg["leaves"] else "AI 답변에 안 나와요"}'
                 f'</li>' for k in CONCERN_ORDER)
-            return (f'{reg["name"]} 학원, AI가 우리 동네를 알까요? — 묻지 않은 강남',
-                    f'{reg["name"]}에서 AI가 동네 답을 하는 고민과 전국 답을 하는 고민을 '
+            return (f'{reg["name"]} 학원, AI 답변에 우리 동네가 나올까요? — 묻지 않은 강남',
+                    f'{reg["name"]}에서 AI 답변에 우리 동네가 나오는 고민과 안 나오는 고민을 '
                     f'확인하세요. 출처: GenRank.com',
                     f'/r/{reg["slug"]}',
-                    f'<h2>{_esc(reg["name"])}, AI가 우리 동네를 알까요?</h2>'
+                    f'<h2>{_esc(reg["name"])}, AI 답변에 우리 동네가 나올까요?</h2>'
                     f'<ul>{rows}</ul>{source}')
         if parts[2] in concerns:
             c = concerns[parts[2]]
             has = c["key"] in reg["leaves"]
-            verdict = "AI가 동네 답을 해요" if has else "AI는 전국 답을 해요"
+            verdict = "AI 답변에 우리 동네가 나와요" if has else "AI 답변에 우리 동네가 없어요"
             links = (f'<p><a href="https://www.genrank.com/ko-kr/c/{c["key"]}">'
                      f'GenRank.com {_esc(c["label"])} 카테고리 보기</a>')
             if has:
                 links += (f' · <a href="https://www.genrank.com/ko-kr/c/{c["key"]}/r/{reg["slug"]}">'
-                          f'동네 페이지 보기</a> · '
+                          f'우리 동네 학원 보기</a> · '
                           f'<a href="https://www.genrank.com/ko-kr/q/{c["key"]}--{reg["slug"]}">'
-                          f'질문 페이지 보기</a>')
+                          f'AI에게 물은 질문 보기</a>')
             links += "</p>"
             return (f'{reg["name"]} {c["label"]} — {verdict} | 묻지 않은 강남',
-                    f'{reg["name"]} {c["label"]}, {verdict}. 동네 답이 있는 지역은 전국 84곳 중 '
+                    f'{reg["name"]} {c["label"]}, {verdict}. AI 답변에 나오는 지역은 전국 84곳 중 '
                     f'{c["regional_regions"]}곳이에요. 한 달 돈과 시간, 상담 전에 확인할 것까지 '
-                    f'결과 카드로 보여드려요. 출처: GenRank.com',
+                    f'한눈에 보여드려요. 출처: GenRank.com',
                     f'/r/{reg["slug"]}/{parts[2]}',
                     f'<h2>{_esc(reg["name"])} {_esc(c["label"])}, {_esc(verdict)}</h2>'
-                    f'<p>동네 답이 있는 지역은 전국 84곳 중 {c["regional_regions"]}곳, '
+                    f'<p>AI 답변에 나오는 지역은 전국 84곳 중 {c["regional_regions"]}곳, '
                     f'서울 25개 구 중 {c["seoul_districts"]}곳이에요. '
                     f'강남을 묻지 않은 교육 질문 {stats["education_questions"]}개에 대한 '
                     f'AI 답변 {stats["education_answers"]}개 중 {stats["gangnam_pct"]}%가 '
@@ -330,7 +330,7 @@ def render_page(path):
     shell = re.sub(r'(<link rel="canonical" id="canonical" href=")[^"]*(")',
                    lambda m: m.group(1) + _esc(url) + m.group(2), shell, count=1)
     ssr = (f'<section class="ssr-summary" id="ssr-summary">{summary}'
-           f'<p><a href="/">동네와 고민 골라 결과 카드 보기</a></p></section>')
+           f'<p><a href="/">우리 동네도 그런지 보기</a></p></section>')
     shell = shell.replace("<main>", "<main>\n" + ssr, 1)
     return 200, shell
 
