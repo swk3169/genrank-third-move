@@ -23,7 +23,10 @@ class handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control",
                          "public, s-maxage=3600, stale-while-revalidate=86400")
         self.end_headers()
-        self.wfile.write(raw)
+        if self.command != "HEAD":
+            self.wfile.write(raw)
 
+    def do_HEAD(self):
+        self.do_GET()
     def log_message(self, *a):
         pass

@@ -14,6 +14,9 @@ class handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", f"public, s-maxage={cache_seconds()}, stale-while-revalidate=86400")
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
+    def do_HEAD(self):
+        self.do_GET()
     def log_message(self, *a):
         pass
