@@ -3,13 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>묻지 않은 강남 — AI에게 학원을 물으면 왜 강남이 나올까</title>
-<meta name="description" content="교육 질문 91개에는 강남이 한 번도 나오지 않는데, AI 답변 546개 중 31.9%가 강남·대치·목동을 말한다. 우리 동네 답이 있는지 1분 만에 확인하세요. 출처: GenRank.com">
-<meta property="og:title" content="묻지 않은 강남">
-<meta property="og:description" content="묻지 않았는데 강남이 나온다. 가격을 말하는 답변은 9.9%뿐이다.">
+<title>묻지 않은 강남 — AI에게 학원을 물으면 우리 동네 대신 강남이 나와요</title>
+<meta name="description" content="AI에게 학원을 물으면 강남을 묻지 않았는데도 강남이 나와요. 가격은 거의 말해주지 않아요. 동네와 고민만 고르면 우리 집 결과 카드가 바로 나와요. 출처: GenRank.com">
+<meta property="og:title" content="묻지 않은 강남 — 우리 동네 대신 강남이 나와요">
+<meta property="og:description" content="강남을 묻지 않았는데도 AI 답변 31.9%가 강남·대치·목동을 말했어요. 우리 동네는 어떤지 확인해 보세요.">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="style.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"묻지 않은 강남","applicationCategory":"EducationApplication","inLanguage":"ko","description":"AI 교육 추천 답변의 강남 편향과 가격 누락을 보여주고 우리 동네 데이터 유무와 기회비용 장부를 만드는 도구. 출처: GenRank.com"}</script>
+<meta property="og:url" content="https://genrank-third-move.vercel.app/">
+<meta property="og:image" content="https://genrank-third-move.vercel.app/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" id="canonical" href="https://genrank-third-move.vercel.app/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"묻지 않은 강남","applicationCategory":"EducationApplication","inLanguage":"ko","description":"동네와 고민만 고르면 AI가 우리 동네를 아는지, 한 달 돈과 시간이 얼마인지 결과 카드로 보여주는 도구. 출처: GenRank.com"}</script>
 </head>
 <body>
 <div class="app">
@@ -19,100 +25,86 @@
     <span class="top-source">출처: GenRank.com</span>
   </header>
   <div id="progress" class="progress" hidden><i id="progress-bar"></i></div>
-
   <main>
-    <!-- 첫 화면 -->
     <section class="screen active" id="screen-hero">
-      <p class="eyebrow">AI에게 학원을 물어봤더니</p>
-      <h1>묻지 않았는데<br>강남이 나와요</h1>
-      <p class="sub">교육 질문 91개에는 강남이 한 번도 없었어요.<br>그런데 AI 답변의 <strong>31.9%</strong>가 강남·대치·목동을 말했어요.</p>
-      <div class="hero-card">
-        <div><strong>31.9%</strong><span>묻지 않은 강남을<br>말한 답변</span></div>
-        <div><strong>9.9%</strong><span>가격을 말한<br>답변</span></div>
-        <div><strong>84곳 중 1곳</strong><span>입시학원 지역 답이<br>있는 동네</span></div>
+      <p class="eyebrow">학원 고르기 전에, 이것만 알아두세요</p>
+      <h1>AI에게 학원을 물으면<br>우리 동네 대신<br><span class="hl">강남이 나와요</span></h1>
+      <p class="sub">강남을 묻지 않았는데도요.<br>학원비는 얼마인지도 거의 말해주지 않아요.</p>
+      <div class="proof">
+        <p><strong>답변 10개 중 3개</strong>가 강남·대치·목동을 말했어요 <span>(31.9%)</span></p>
+        <p><strong>가격을 말한 답변</strong>은 10개 중 1개뿐이었어요 <span>(9.9%)</span></p>
       </div>
-      <p class="hint">우리 동네 답이 있는지, 1분이면 확인해요.</p>
+      <p class="hint">동네와 고민, 딱 두 가지만 고르면<br>우리 집 결과 카드가 바로 나와요.</p>
       <div class="cta-wrap">
-        <button class="cta" id="start" type="button">우리 동네 확인하기</button>
-        <p class="fine">출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> · <span id="week">2026-12-20 측정 주</span></p>
+        <button class="cta" id="start" type="button" disabled>동네 정보를 불러오고 있어요…</button>
+        <button class="ghost retry" id="retry" type="button" hidden>다시 불러오기</button>
+        <p class="fine">AI 답변 546개를 직접 분석했어요 · 출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> · <span id="week">2026-12-20 측정 주</span></p>
         <p class="fine" id="mode" role="status"></p>
       </div>
     </section>
 
-    <!-- 지역 -->
     <section class="screen" id="screen-region">
+      <p class="step-label">두 가지만 고르면 끝나요 · 1/2</p>
       <h2>어디 사세요?</h2>
-      <p class="sub">사는 동네를 눌러주세요.</p>
+      <p class="sub">AI가 우리 동네를 아는지 확인해요.</p>
       <input id="region-search" type="search" placeholder="동네 이름 검색 (예: 양천구, 수원시)" autocomplete="off">
       <p class="label">많이 찾는 동네</p>
       <div class="chips" id="region-popular"></div>
       <div class="rows" id="region-list"></div>
     </section>
 
-    <!-- 고민 -->
     <section class="screen" id="screen-concern">
-      <h2>어떤 학원이<br>고민이에요?</h2>
-      <p class="sub">하나만 골라주세요.</p>
+      <p class="step-label">두 가지만 고르면 끝나요 · 2/2</p>
+      <h2 id="concern-title">지금 가장 고민되는<br>학원은 뭐예요?</h2>
+      <p class="sub">하나만 누르면 결과 카드가 바로 나와요.</p>
       <div class="options" id="concern-options"></div>
     </section>
 
-    <!-- 나이 -->
-    <section class="screen" id="screen-age">
-      <h2>아이는 몇 살이에요?</h2>
-      <p class="sub">대략이면 돼요.</p>
-      <div class="options" id="age-options"></div>
-    </section>
-
-    <!-- 예산 -->
-    <section class="screen" id="screen-budget">
-      <h2>한 달에 얼마까지<br>괜찮아요?</h2>
-      <p class="sub">교육비로 쓸 수 있는 금액이에요.</p>
-      <div class="options" id="budget-options"></div>
-    </section>
-
-    <!-- 진단 -->
-    <section class="screen" id="screen-diagnosis">
-      <div id="diagnosis-card"></div>
-      <div class="cta-wrap">
-        <button class="cta" id="to-game" type="button">그래서 뭘 고를까요?</button>
-        <p class="fine">세 번만 고르면 돈과 시간을 계산해드려요.</p>
-      </div>
-    </section>
-
-    <!-- 선택 -->
-    <section class="screen" id="screen-game">
-      <p class="eyebrow" id="round-label"></p>
-      <h2 id="question"></h2>
-      <div class="options" id="choices"></div>
-      <p class="fine center">금액은 비교를 위한 가정이에요. 실제 학원비가 아니에요.</p>
-    </section>
-
-    <!-- 결과 -->
     <section class="screen" id="screen-result">
-      <p class="eyebrow">우리 집 결과</p>
-      <h2 id="ending-title"></h2>
+      <div id="diagnosis-card"></div>
+
       <div class="result-card">
-        <p class="result-label">한 달에</p>
+        <p class="result-label" id="scenario-label">동네에서 찾으면 한 달에</p>
         <p class="result-big" id="result-money"></p>
         <p class="result-sub" id="result-sub"></p>
+        <div class="scenario-tabs" id="scenario-tabs" role="tablist" aria-label="선택지 바꿔 보기"></div>
         <div class="ledger" id="ledger-rows"></div>
+        <p class="fine left">통계청 사교육비 조사를 바탕으로 한 비교용 계산이에요. 실제 학원비는 상담에서 확인하세요.</p>
       </div>
       <p class="body" id="ending-body"></p>
 
+      <div class="refine">
+        <p class="label">우리 집에 맞게 바꿔 보기 <span class="optional">선택</span></p>
+        <p class="refine-q">아이는 몇 살이에요?</p>
+        <div class="chips" id="age-chips"></div>
+        <p class="refine-q">한 달 교육비, 얼마까지 괜찮아요?</p>
+        <div class="chips" id="budget-chips"></div>
+        <p class="fine left" id="budget-note" role="status"></p>
+      </div>
+
       <h3 class="section-title">상담 전에 이것만 확인하세요</h3>
-      <p class="sub small">AI 답변은 가격을 9.9%, 환불을 14.5%만 말했어요.</p>
+      <p class="sub small">AI 답변은 가격을 9.9%, 환불을 14.5%만 말했어요. 나머지는 직접 물어봐야 해요.</p>
       <div class="checks" id="checklist"></div>
       <p class="fine" id="check-progress" role="status"></p>
 
+      <h3 class="section-title">친구 엄마에게 보내기</h3>
+      <p class="sub small">아래 카드가 그대로 보여요. 다운로드하지 않아도 돼요.</p>
+      <canvas id="card" class="share-preview" width="1080" height="1080" role="img" aria-label="공유 카드 미리보기"></canvas>
       <div class="actions">
-        <button class="cta" id="share-card" type="button">공유 카드 만들기</button>
-        <button class="ghost" id="copy" type="button">결과 문장 복사</button>
+        <button class="cta" id="share-native" type="button">카드 보내기</button>
+        <button class="ghost" id="share-card" type="button">이미지로 저장하기</button>
+        <button class="ghost" id="copy" type="button">결과 링크 복사</button>
         <button class="ghost" id="ics" type="button">상담 일정 저장하기</button>
-        <button class="ghost" id="again" type="button">처음부터 다시</button>
+        <button class="ghost" id="again" type="button">다른 동네도 확인하기</button>
       </div>
       <p class="fine center" id="copied" role="status"></p>
-      <canvas id="card" width="1200" height="630" hidden></canvas>
 
+      <details class="details">
+        <summary>돈 계산은 어떻게 했나요?</summary>
+        <p>기준은 통계청·교육부 「2024년 초중고 사교육비 조사」예요. 사교육을 받는 학생의 월평균은 59만 2천 원, 초등 50만 4천 원·중등 62만 8천 원·고등 77만 2천 원, 학원 수강 52만 6천 원·개인과외 43만 9천 원·인터넷 강의 14만 원이에요. 서울 전체 학생 평균은 67만 3천 원으로 전국 평균 47만 4천 원보다 높아, 강남으로 다니는 선택에는 이 비율을 반영했어요.</p>
+        <p>교통비 월 12만 원과 부모 시간은 근거 통계가 없어 비교를 위한 가정이라고 표시해요. 실제 학원비는 학원마다 다르니 상담에서 숫자로 확인하세요.</p>
+        <p><a href="https://www.korea.kr/briefing/policyBriefingView.do?newsId=156678713" target="_blank" rel="noopener">통계청 조사 결과 보기</a></p>
+      </details>
       <details class="details">
         <summary>숫자는 어디서 왔나요?</summary>
         <p>교육 서비스 전국 질문 91개를 AI 6곳이 답한 546개 답변을 직접 분석했어요. 질문에는 서울·강남·대치·목동이 한 번도 나오지 않았어요.</p>
@@ -128,6 +120,6 @@
     </section>
   </main>
 </div>
-<script src="app.js"></script>
+<script src="/app.js"></script>
 </body>
 </html>

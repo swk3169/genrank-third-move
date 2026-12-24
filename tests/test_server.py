@@ -26,3 +26,14 @@ def test_no_key_in_files():
     for p in root.rglob("*"):
         if p.is_file() and ".git" not in p.parts and p.suffix in {".py", ".js", ".html", ".md", ".json", ".css"}:
             assert "grk" + "_" not in p.read_text(encoding="utf-8", errors="ignore"), p
+
+def test_share_and_seo_assets():
+    root = Path(__file__).parent.parent
+    html = (root / "index.html").read_text(encoding="utf-8")
+    assert 'class="share-preview"' in html and "hidden" not in html.split('id="card"')[1].split(">")[0]
+    assert "og:image" in html and "두 가지만 고르면" in html
+    assert (root / "og.png").stat().st_size > 10000
+    assert "/r/" in (root / "sitemap.xml").read_text(encoding="utf-8")
+    assert "rewrites" in (root / "vercel.json").read_text(encoding="utf-8")
+    js = (root / "app.js").read_text(encoding="utf-8")
+    assert "2024년 초중고 사교육비 조사" in js or "통계청" in html

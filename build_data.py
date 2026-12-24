@@ -73,7 +73,7 @@ def main():
         "methodology_version": "7.2", "measured_at": time.strftime("%Y-%m-%d"),
         "stats": {
             "education_questions": len(current), "education_answers": len(answers),
-            "models": 6, "questions_mentioning_gangnam": 0,
+            "models": 6, "questions_mentioning_gangnam": sum(1 for r in current if re.search(r"강남|대치|목동", r["question"]["text"])),
             "answers_mentioning_gangnam": gangnam, "gangnam_pct": pct(gangnam),
             "answers_with_price": price, "price_pct": pct(price),
             "answers_with_refund": refund, "refund_pct": pct(refund),
@@ -87,7 +87,7 @@ def main():
         "regions": [{"slug": r["slug"], "name": r["name_ko"], "level": r["level"],
                      "leaves": [l["key"] for l in r["leaves"] if l["published"]]}
                     for r in regs],
-        "regional_examples": {},
+        "regional_examples": (json.loads((ROOT / "data/discovery.json").read_text(encoding="utf-8")).get("regional_examples", {}) if (ROOT / "data/discovery.json").exists() else {}),
     }
     (ROOT / "data/discovery.json").write_text(
         json.dumps(discovery, ensure_ascii=False, indent=1), encoding="utf-8")

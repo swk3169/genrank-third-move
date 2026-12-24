@@ -99,6 +99,8 @@ class Handler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/regional":
             q = urllib.parse.parse_qs(parsed.query)
             return self._json(regional(q.get("leaf", [""])[0], q.get("region", [""])[0]))
+        if parsed.path.startswith(("/r/", "/c/")):
+            self.path = "/index.html"
         super().do_GET()
     def log_message(self, fmt, *args):
         print(fmt % args)

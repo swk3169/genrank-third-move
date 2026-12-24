@@ -1,1 +1,1 @@
-{"$schema":"https://openapi.vercel.sh/vercel.json","functions":{"api/snapshot.py":{"maxDuration":30}}}
+{"$schema":"https://openapi.vercel.sh/vercel.json","functions":{"api/snapshot.py":{"maxDuration":30},"api/regional.py":{"maxDuration":30}},"rewrites":[{"source":"/r/:region/:concern","destination":"/index.html"},{"source":"/r/:region","destination":"/index.html"},{"source":"/c/:concern","destination":"/index.html"}]}

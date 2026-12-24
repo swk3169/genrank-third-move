@@ -1,8 +1,14 @@
 const $ = (id) => document.getElementById(id);
-let data = null, round = 0, picks = [], diagnosis = null;
-const state = { region: null, concernKey: null, age: 10, budget: 500000 };
+let data = null, diagnosis = null, scenarioKey = "local";
+const state = { region: null, concernKey: null, age: null, budget: null };
 const won = (n) => Math.round(n / 10000).toLocaleString("ko-KR") + "만 원";
-const BASE_FEE = { testprep: 650000, english: 380000, math: 420000, tutoring: 550000, childcare: 450000, art: 220000, studycafe: 150000 };
+/* 비용 근거: 통계청·교육부 2024년 초중고 사교육비 조사.
+   참여학생 월평균 59.2만, 초등 50.4·중등 62.8·고등 77.2,
+   학원수강 52.6·개인과외 43.9·인터넷 14.0, 서울 67.3 vs 전국 47.4 */
+const AGE_BASE = { 7: 504000, 8: 504000, 11: 504000, 14: 628000, 17: 772000 };
+const DEFAULT_BASE = 592000;
+const CONCERN_FACTOR = { testprep: 1.1, english: 0.75, math: 0.8, tutoring: 0.74, childcare: 0.76, art: 0.45, studycafe: 0.3 };
+const SEOUL_RATIO = 673000 / 474000;
 const CONCERNS = [
   ["testprep", "입시학원", "중·고등 입시 준비"],
   ["english", "영어학원", "영어 실력과 습관"],
@@ -12,24 +18,20 @@ const CONCERNS = [
   ["art", "미술학원", "미술과 창의력"],
   ["studycafe", "스터디카페", "혼자 공부할 자리"],
 ];
-const AGES = [
-  [7, "7세 이하", "유치원·어린이집"],
-  [8, "초등 저학년", "1~3학년쯤"],
-  [11, "초등 고학년", "4~6학년쯤"],
-  [14, "중학생", ""],
-  [17, "고등학생", ""],
-];
-const BUDGETS = [
-  [200000, "20만 원 이하", "부담 없이 시작하고 싶어요"],
-  [500000, "50만 원쯤", "보통 학원 한두 곳"],
-  [1000000, "100만 원쯤", "여러 과목도 가능해요"],
-  [2000000, "200만 원 이상", "환경에 투자할 수 있어요"],
-];
+const AGES = [[7, "7세 이하"], [8, "초등 저학년"], [11, "초등 고학년"], [14, "중학생"], [17, "고등학생"]];
+const BUDGETS = [[200000, "20만 원 이하"], [500000, "50만 원쯤"], [1000000, "100만 원쯤"], [2000000, "200만 원 이상"]];
 const POPULAR = ["seoul-yangcheon", "seoul-gangnam", "seoul-seocho", "seoul-songpa",
   "gg-bundang", "gg-suwon", "busan-haeundae", "daegu-suseong"];
+const CHECKS = [
+  "월 수강료, 교재비, 셔틀비를 숫자로 받았나요?",
+  "환불 규정과 그만둘 때 조건을 문서로 받았나요?",
+  "아이와 함께 학원까지 실제로 걸어봤나요?",
+  "수업을 참관해서 친구들 분위기를 봤나요?",
+  "레벨테스트 결과를 다음 단계까지 설명 들었나요?",
+  "우리 동네 다른 곳과 비교해봤나요?",
+];
 
-/* 화면 이동 */
-const FLOW = ["hero", "region", "concern", "age", "budget", "diagnosis", "game", "result"];
+const FLOW = ["hero", "region", "concern", "result"];
 let screen = "hero";
 function show(name) {
   screen = name;
@@ -40,30 +42,67 @@ function show(name) {
   $("progress-bar").style.width = (i / (FLOW.length - 1) * 100) + "%";
   window.scrollTo({ top: 0 });
 }
-$("back").onclick = () => {
-  const i = FLOW.indexOf(screen);
-  if (screen === "game" && round > 0) { round--; picks.pop(); renderRound(); return; }
-  if (i > 0) show(FLOW[i - 1]);
-};
-$("start").onclick = () => show("region");
+$("back").onclick = () => { const i = FLOW.indexOf(screen); if (i > 0) show(FLOW[i - 1]); };
+$("start").onclick = () => show(state.region ? "concern" : "region");
+$("retry").onclick = () => load();
+
+function resultUrl() {
+  if (!state.region || !state.concernKey) return location.origin + "/";
+  const q = new URLSearchParams();
+  if (state.age) q.set("age", state.age);
+  if (state.budget) q.set("budget", state.budget);
+  if (scenarioKey !== "local") q.set("way", scenarioKey);
+  const qs = q.toString();
+  return `${location.origin}/r/${state.region.slug}/${state.concernKey}` + (qs ? "?" + qs : "");
+}
+function syncUrl() {
+  if (state.region && state.concernKey) history.replaceState(null, "", resultUrl());
+  const c = $("canonical"); if (c) c.href = resultUrl();
+}
 
 async function load() {
+  $("start").disabled = true;
+  $("start").textContent = "동네 정보를 불러오고 있어요…";
+  $("retry").hidden = true; $("mode").textContent = "";
   try {
     const r = await fetch("/api/snapshot");
     if (!r.ok) throw new Error(r.status);
     data = await r.json();
     $("week").textContent = data.week_start + " 측정 주";
-    $("mode").textContent = data.mode === "live" ? "" : "";
-    renderRegions("");
-    renderOptions();
+    renderRegions(""); renderConcerns(); renderRefine(); renderChecks();
+    $("start").disabled = false;
+    $("start").textContent = "우리 동네 확인하기";
+    applyRoute();
   } catch (e) {
-    $("mode").textContent = "데이터를 읽지 못했어요. 잠시 뒤 다시 열어주세요.";
+    $("start").textContent = "잠시 뒤 다시 열어주세요";
+    $("retry").hidden = false;
+    $("mode").textContent = "데이터를 읽지 못했어요. 인터넷 연결을 확인해 주세요.";
   }
+}
+
+function applyRoute() {
+  const parts = location.pathname.split("/").filter(Boolean);
+  const q = new URLSearchParams(location.search);
+  if (q.get("age")) state.age = Number(q.get("age"));
+  if (q.get("budget")) state.budget = Number(q.get("budget"));
+  if (["local", "gangnam", "online", "make"].includes(q.get("way"))) scenarioKey = q.get("way");
+  let regionSlug = null, concernKey = null;
+  if (parts[0] === "r") { regionSlug = parts[1]; concernKey = parts[2]; }
+  if (parts[0] === "c") concernKey = parts[1];
+  if (regionSlug) state.region = data.regions.find(r => r.slug === regionSlug) || null;
+  if (concernKey && data.concerns[concernKey]) state.concernKey = concernKey;
+  if (state.region && state.concernKey) { renderResult(); show("result"); }
+  else if (state.region) { updateConcernTitle(); show("concern"); }
+  else if (state.concernKey) show("region");
 }
 
 function pickRegion(reg) {
   state.region = reg;
-  show("concern");
+  if (state.concernKey) { renderResult(); show("result"); }
+  else { updateConcernTitle(); show("concern"); }
+}
+function updateConcernTitle() {
+  if (state.region) $("concern-title").innerHTML = `${state.region.name}에서<br>가장 고민되는 학원은요?`;
 }
 function renderRegions(q) {
   const pop = $("region-popular"); pop.innerHTML = "";
@@ -88,178 +127,37 @@ function renderRegions(q) {
 }
 $("region-search").addEventListener("input", (e) => data && renderRegions(e.target.value.trim()));
 
-function optionButton(title, desc, meta, onclick) {
+function optionButton(title, desc, onclick) {
   const b = document.createElement("button");
   b.className = "option"; b.type = "button";
-  b.innerHTML = `<strong>${title}</strong>` +
-    (desc ? `<span>${desc}</span>` : "") +
-    (meta ? `<span class="meta">${meta}</span>` : "");
+  b.innerHTML = `<strong>${title}</strong>` + (desc ? `<span>${desc}</span>` : "");
   b.onclick = onclick;
   return b;
 }
-function renderOptions() {
+function renderConcerns() {
   const c = $("concern-options"); c.innerHTML = "";
   for (const [key, label, desc] of CONCERNS) {
-    c.appendChild(optionButton(label, desc, "", () => { state.concernKey = key; show("age"); }));
-  }
-  const a = $("age-options"); a.innerHTML = "";
-  for (const [age, label, desc] of AGES) {
-    a.appendChild(optionButton(label, desc, "", () => { state.age = age; show("budget"); }));
-  }
-  const b = $("budget-options"); b.innerHTML = "";
-  for (const [budget, label, desc] of BUDGETS) {
-    b.appendChild(optionButton(label, desc, "", () => { state.budget = budget; diagnose(); }));
+    c.appendChild(optionButton(label, desc, () => {
+      state.concernKey = key; renderResult(); show("result");
+    }));
   }
 }
-
-function current() {
-  return { region: state.region, concern: data.concerns[state.concernKey], age: state.age, budget: state.budget };
-}
-
-async function diagnose() {
-  if (!data || !state.region) return;
-  const { region, concern } = current();
-  const has = region.leaves.includes(concern.key);
-  diagnosis = { region, concern, has };
-  const leaders = concern.national_leaders.map(l =>
-    `<a href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(l.slug)}">${l.name}</a>`).join("");
-  let html;
-  if (has) {
-    html = `<div class="diag-card">
-      <span class="badge">우리 동네 답이 있어요</span>
-      <h2>${region.name} ${concern.label},<br>AI가 동네 답을 해요</h2>
-      <p>전국 84개 지역 중 ${concern.regional_regions}곳에만 있는 지역 질문이에요.</p>
-      <p id="regional-entities">동네 답변에서 이름이 나온 곳을 읽고 있어요.</p>
-      <p class="links"><a href="https://www.genrank.com/ko-kr/c/${concern.key}/r/${region.slug}">동네 페이지 보기</a> ·
-      <a href="https://www.genrank.com/ko-kr/q/${concern.key}--${region.slug}">질문 페이지 보기</a></p>
-      <p>출처: GenRank.com</p></div>`;
-  } else {
-    html = `<div class="diag-card">
-      <span class="badge">우리 동네 답이 없어요</span>
-      <h2>${region.name} ${concern.label},<br>AI는 전국 답을 해요</h2>
-      <p>이 질문에 동네 답이 있는 곳은 전국 84개 지역 중 ${concern.regional_regions}곳뿐이에요. 그래서 물어보면 우리 동네가 아니라 유명한 곳 이름이 나와요.</p>
-      <p>전국 답변에서 이름이 많이 나온 곳</p>
-      <div class="leaders">${leaders}</div>
-      <p class="links"><a href="https://www.genrank.com/ko-kr/c/${concern.key}">카테고리 페이지 보기</a></p>
-      <p>출처: GenRank.com</p></div>`;
-  }
-  $("diagnosis-card").innerHTML = html;
-  show("diagnosis");
-  if (has) {
-    try {
-      const r = await fetch(`/api/regional?leaf=${encodeURIComponent(concern.key)}&region=${encodeURIComponent(region.slug)}`);
-      const d = await r.json();
-      const el = $("regional-entities");
-      if (el && d.entities && d.entities.length) {
-        el.innerHTML = "동네 답변에서 이름이 나온 곳<br><strong>" +
-          d.entities.map(e => `${e.name}`).join(", ") + "</strong>";
-      } else if (el) {
-        el.textContent = "동네 페이지에서 직접 확인할 수 있어요.";
-      }
-    } catch (e) { /* 링크로 대체 */ }
+function chipRow(el, items, current, onclick) {
+  el.innerHTML = "";
+  for (const [value, label] of items) {
+    const b = document.createElement("button");
+    b.className = "chip" + (current === value ? " selected" : "");
+    b.type = "button"; b.textContent = label;
+    b.setAttribute("aria-pressed", current === value ? "true" : "false");
+    b.onclick = () => onclick(current === value ? null : value);
+    el.appendChild(b);
   }
 }
-$("to-game").onclick = () => { round = 0; picks = []; show("game"); renderRound(); };
-
-function ageFactor(age) { return age <= 7 ? 0.8 : age <= 10 ? 1 : age <= 13 ? 1.25 : 1.5; }
-
-function choicesFor() {
-  const { region, concern, age } = current();
-  const base = BASE_FEE[state.concernKey] * ageFactor(age);
-  const seoul = region.slug.startsWith("seoul-");
-  const commuteMin = seoul ? 40 : 90;
-  const rounds = [
-    { q: "어디서 시작할까요?", options: [
-      { title: `${region.name}에서 찾기`, desc: diagnosis && diagnosis.has ? "동네 답이 있으니 가까운 곳부터 상담해요." : "동네 답이 없으니 직접 발품으로 확인해요.",
-        money: base, hours: 4, giveUp: "유명한 브랜드 간판", env: 1 },
-      { title: "온라인 강의로 시작하기", desc: "집에서 전국 강의를 들어요. 친구는 화면 밖에 있어요.",
-        money: base * 0.45, hours: 8, giveUp: "같은 반 친구와 선생님 눈", env: 0 },
-      { title: "과외로 맞추기", desc: "우리 아이 수준에 딱 맞춘 1대1이에요.",
-        money: base * 1.3, hours: 2, giveUp: "친구들과 경쟁하는 분위기", env: 0 },
-    ]},
-    { q: "옆집 아이가 강남으로 간대요.\n어떻게 할까요?", options: [
-      { title: "강남·목동으로 다니기", desc: `편도 약 ${commuteMin}분이에요. 아이 저녁과 부모 시간이 함께 가요.`,
-        money: base * 1.6 + 120000, hours: commuteMin * 2 * 12 / 60, giveUp: "아이의 저녁 시간", env: 2 },
-      { title: "학군지로 이사하기", desc: "집값 차이까지 돈으로 계산해요.",
-        money: base * 1.4 + 30000000 * 0.04 / 12, hours: 6, giveUp: "익숙한 동네와 친구", env: 2 },
-      { title: "동네에서 모임 만들기", desc: "독서 모임, 친구 스터디, 도서관 습관을 부모가 만들어요.",
-        money: base * 0.5, hours: 16, giveUp: "부모의 주말 시간", env: 1 },
-    ]},
-    { q: "1년이 지났어요.\n계속할까요?", options: [
-      { title: "지금처럼 계속하기", desc: "지금 비용을 1년 더 내요.",
-        money: 0, hours: 0, giveUp: "다른 선택을 상상할 여유", env: 1, keep: true },
-      { title: "절반으로 줄이기", desc: "과목을 줄이고 아이 시간을 되찾아요.",
-        money: -base * 0.5, hours: -4, giveUp: "빠른 선행 속도", env: 0 },
-      { title: "잠시 멈추고 아이에게 묻기", desc: "한 학기 쉬면서 아이를 살펴봐요.",
-        money: -base, hours: 4, giveUp: "뒤처질지도 모른다는 불안", env: 1 },
-    ]},
-  ];
-  return rounds[round];
+function renderRefine() {
+  chipRow($("age-chips"), AGES, state.age, (v) => { state.age = v; renderResult(false); });
+  chipRow($("budget-chips"), BUDGETS, state.budget, (v) => { state.budget = v; renderResult(false); });
 }
-
-function renderRound() {
-  const r = choicesFor();
-  $("round-label").textContent = `선택 ${round + 1} / 3`;
-  $("question").innerHTML = r.q.replace("\n", "<br>");
-  const box = $("choices"); box.innerHTML = "";
-  for (const o of r.options) {
-    const moneyTxt = o.keep ? "지금 비용 그대로" : `한 달 ${o.money >= 0 ? "+" : "−"}${won(Math.abs(o.money))}`;
-    const timeTxt = o.hours === 0 ? "" : ` · 시간 ${o.hours >= 0 ? "+" : "−"}${Math.abs(o.hours).toFixed(0)}시간`;
-    box.appendChild(optionButton(o.title, o.desc, moneyTxt + timeTxt, () => pick(o)));
-  }
-  window.scrollTo({ top: 0 });
-}
-
-function totals() {
-  return {
-    money: picks.reduce((s, p) => s + p.money, 0),
-    hours: picks.reduce((s, p) => s + p.hours, 0),
-    env: picks.reduce((s, p) => s + p.env, 0),
-  };
-}
-
-function pick(o) {
-  picks.push(o);
-  round++;
-  if (round < 3) renderRound(); else ending();
-}
-
-const CHECKS = [
-  "월 수강료, 교재비, 셔틀비를 숫자로 받았나요?",
-  "환불 규정과 그만둘 때 조건을 문서로 받았나요?",
-  "아이와 함께 학원까지 실제로 걸어봤나요?",
-  "수업을 참관해서 친구들 분위기를 봤나요?",
-  "레벨테스트 결과를 다음 단계까지 설명 들었나요?",
-  "우리 동네 다른 곳과 비교해봤나요?",
-];
-
-function ending() {
-  const { region, concern, budget } = current();
-  const t = totals();
-  const over = t.money > budget;
-  let title, body;
-  if (over && t.hours >= 24) {
-    title = "돈도 시간도\n예산을 넘었어요";
-    body = `예산 ${won(budget)}을 넘고, 아이 저녁 시간까지 쓰고 있어요. 이 속도를 몇 년 유지할 수 있는지가 진짜 질문이에요.`;
-  } else if (over) {
-    title = "예산보다\n비싼 선택이에요";
-    body = `예산보다 한 달 ${won(t.money - budget)} 더 들어요. 무엇을 줄일지 정하면 오래 유지할 수 있어요.`;
-  } else if (t.env >= 4) {
-    title = "환경을 산\n선택이에요";
-    body = "예산 안에서 친구와 분위기를 사는 쪽을 골랐어요. 좋은 환경은 주소가 아니라 사람이지만, 그 사람을 만나는 데는 값이 들어요.";
-  } else {
-    title = "동네에서 만드는\n선택이에요";
-    body = `강남으로 가지 않는 대신 부모 시간이 한 달 ${t.hours.toFixed(0)}시간 들어가요. 아이 옆에 어떤 친구와 어른을 둘 것인가가 핵심이에요.`;
-  }
-  $("ending-title").innerHTML = title.replace("\n", "<br>");
-  $("result-money").textContent = won(t.money);
-  $("result-sub").textContent = `1년이면 ${won(t.money * 12)} · 시간은 한 달 ${t.hours.toFixed(0)}시간`;
-  $("ledger-rows").innerHTML = picks.map(p =>
-    `<div class="ledger-row"><span>${p.title}<small>포기하는 것: ${p.giveUp}</small></span>` +
-    `<b>${p.keep ? "유지" : (p.money >= 0 ? "+" : "−") + won(Math.abs(p.money))}</b></div>`).join("");
-  $("ending-body").textContent =
-    `${region.name}에서 ${concern.label} 고민으로 세 번 골랐어요. ` + body +
-    " AI 답변 31.9%는 묻지 않은 강남을 말했고, 가격을 말한 답변은 9.9%뿐이었어요.";
+function renderChecks() {
   const box = $("checklist"); box.innerHTML = "";
   CHECKS.forEach((c) => {
     const label = document.createElement("label");
@@ -272,16 +170,184 @@ function ending() {
     };
     box.appendChild(label);
   });
-  $("check-progress").textContent = "";
-  show("result");
 }
 
-$("again").onclick = () => location.reload();
+function baseFee() {
+  const base = state.age ? AGE_BASE[state.age] : DEFAULT_BASE;
+  return base * (CONCERN_FACTOR[state.concernKey] || 1);
+}
+function scenarios() {
+  const { region } = state;
+  const base = baseFee();
+  const seoul = region.slug.startsWith("seoul-");
+  const commuteMin = seoul ? 40 : 90;
+  return [
+    { key: "local", tab: "동네에서 찾기", label: "동네에서 찾으면 한 달에",
+      money: base, hours: 4,
+      rows: [["학원비 (통계 기준 계산)", base], ["부모 시간", "한 달 4시간"]],
+      giveUp: "유명한 브랜드 간판",
+      body: diagnosis && diagnosis.has
+        ? "동네 답이 있으니 가까운 곳부터 상담해 보세요. 그래도 가격은 AI가 말해주지 않으니 숫자로 받아야 해요."
+        : "동네 답이 없으니 직접 발품으로 확인해야 해요. 유명한 이름보다 우리 아이에게 맞는 곳이 먼저예요." },
+    { key: "gangnam", tab: "강남으로 다니기", label: "강남·목동으로 다니면 한 달에",
+      money: base * SEOUL_RATIO + 120000, hours: commuteMin * 2 * 12 / 60,
+      rows: [["학원비 (서울 평균 비율 반영)", base * SEOUL_RATIO], ["교통비 (가정)", 120000],
+             ["아이 통학 시간", `편도 약 ${commuteMin}분`]],
+      giveUp: "아이의 저녁 시간",
+      body: "친구와 분위기를 사는 선택이에요. 다만 아이 저녁과 부모 시간이 함께 가요. 이 속도를 몇 년 유지할 수 있는지가 진짜 질문이에요." },
+    { key: "online", tab: "온라인으로 시작", label: "온라인으로 시작하면 한 달에",
+      money: 140000 * (state.age && state.age >= 14 ? 1.3 : 1), hours: 8,
+      rows: [["인터넷 강의 (통계 평균 14만 원 기준)", 140000 * (state.age && state.age >= 14 ? 1.3 : 1)],
+             ["부모 확인 시간", "한 달 8시간"]],
+      giveUp: "같은 반 친구와 선생님 눈",
+      body: "가장 싸게 시작할 수 있어요. 대신 친구는 화면 밖에 있어요. 아이가 혼자 앉아 있는 힘을 길러야 해요." },
+    { key: "make", tab: "동네에서 만들기", label: "동네에서 모임을 만들면 한 달에",
+      money: base * 0.5, hours: 16,
+      rows: [["학원비 절반 + 모임 비용 (계산)", base * 0.5], ["부모 시간", "한 달 16시간"]],
+      giveUp: "부모의 주말 시간",
+      body: "강남으로 가지 않는 대신 부모 시간이 들어가요. 독서 모임, 친구 스터디, 도서관 습관. 아이 옆에 어떤 친구와 어른을 둘 것인가가 핵심이에요." },
+  ];
+}
+function currentScenario() {
+  return scenarios().find(s => s.key === scenarioKey) || scenarios()[0];
+}
+
+function renderResult(scroll = true) {
+  const region = state.region;
+  const concern = data.concerns[state.concernKey];
+  const has = region.leaves.includes(concern.key);
+  diagnosis = { region, concern, has };
+  document.title = `${region.name} ${concern.label} — 묻지 않은 강남`;
+  const leaders = concern.national_leaders.map(l =>
+    `<a href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(l.slug)}">${l.name}</a>`).join("");
+  $("diagnosis-card").innerHTML = has
+    ? `<div class="diag-card">
+        <span class="badge">좋은 소식이에요</span>
+        <h2>${region.name} ${concern.label},<br>AI가 동네 답을 해요</h2>
+        <p>전국 84개 지역 중 ${concern.regional_regions}곳에만 있는 동네 답이에요. 그래도 가격은 거의 말해주지 않으니 상담에서 숫자로 확인하세요.</p>
+        <p id="regional-entities">동네 답변에서 이름이 나온 곳을 읽고 있어요.</p>
+        <p class="links"><a href="https://www.genrank.com/ko-kr/c/${concern.key}/r/${region.slug}">동네 페이지 보기</a> ·
+        <a href="https://www.genrank.com/ko-kr/q/${concern.key}--${region.slug}">질문 페이지 보기</a></p>
+        <p>출처: GenRank.com</p></div>`
+    : `<div class="diag-card">
+        <span class="badge">우리 동네 답이 없어요</span>
+        <h2>${region.name} ${concern.label},<br>AI는 전국 답을 해요</h2>
+        <p>동네 답이 있는 곳은 전국 84개 지역 중 ${concern.regional_regions}곳뿐이에요. 그래서 물어보면 우리 동네가 아니라 유명한 곳 이름이 나와요.</p>
+        <p>전국 답변에서 이름이 많이 나온 곳</p>
+        <div class="leaders">${leaders}</div>
+        <p class="links"><a href="https://www.genrank.com/ko-kr/c/${concern.key}">카테고리 페이지 보기</a></p>
+        <p>출처: GenRank.com</p></div>`;
+  if (has) loadRegional(concern, region);
+
+  const tabs = $("scenario-tabs"); tabs.innerHTML = "";
+  for (const s of scenarios()) {
+    const b = document.createElement("button");
+    b.className = "scenario-tab" + (s.key === scenarioKey ? " selected" : "");
+    b.type = "button"; b.textContent = s.tab;
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", s.key === scenarioKey ? "true" : "false");
+    b.onclick = () => { scenarioKey = s.key; renderResult(false); };
+    tabs.appendChild(b);
+  }
+  const s = currentScenario();
+  $("scenario-label").textContent = s.label;
+  $("result-money").textContent = won(s.money);
+  $("result-sub").textContent = `1년이면 ${won(s.money * 12)} · 시간은 한 달 ${s.hours.toFixed(0)}시간쯤`;
+  $("ledger-rows").innerHTML = s.rows.map(([k, v]) =>
+    `<div class="ledger-row"><span>${k}</span><b>${typeof v === "number" ? won(v) : v}</b></div>`).join("") +
+    `<div class="ledger-row"><span>대신 포기하는 것</span><b>${s.giveUp}</b></div>`;
+  $("ending-body").textContent = s.body;
+  $("budget-note").textContent = state.budget
+    ? (s.money > state.budget
+        ? `예산 ${won(state.budget)}보다 한 달 ${won(s.money - state.budget)} 더 들어요.`
+        : `예산 ${won(state.budget)} 안에 들어요.`)
+    : "";
+  renderRefine();
+  drawCard(s);
+  syncUrl();
+  if (scroll) window.scrollTo({ top: 0 });
+}
+
+async function loadRegional(concern, region) {
+  try {
+    const r = await fetch(`/api/regional?leaf=${encodeURIComponent(concern.key)}&region=${encodeURIComponent(region.slug)}`);
+    const d = await r.json();
+    const el = $("regional-entities");
+    if (!el) return;
+    if (d.entities && d.entities.length) {
+      el.innerHTML = "동네 답변에서 이름이 나온 곳<br><strong>" +
+        d.entities.map(e => e.name).join(", ") + "</strong>";
+    } else el.textContent = "동네 페이지에서 직접 확인할 수 있어요.";
+  } catch (e) {
+    const el = $("regional-entities");
+    if (el) el.textContent = "동네 페이지에서 직접 확인할 수 있어요.";
+  }
+}
+
+function wrap(ctx, text, x, y, maxWidth, lineHeight) {
+  let line = "";
+  for (const ch of text) {
+    if (ctx.measureText(line + ch).width > maxWidth && line) {
+      ctx.fillText(line, x, y); y += lineHeight; line = ch;
+    } else line += ch;
+  }
+  if (line) { ctx.fillText(line, x, y); y += lineHeight; }
+  return y;
+}
+function drawCard(s) {
+  const c = $("card"), ctx = c.getContext("2d");
+  const region = state.region, concern = data.concerns[state.concernKey];
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, 1080, 1080);
+  ctx.fillStyle = "#3182f6"; ctx.fillRect(0, 0, 1080, 18);
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#3182f6"; ctx.font = "700 40px sans-serif";
+  ctx.fillText("묻지 않은 강남", 80, 120);
+  ctx.fillStyle = "#191f28"; ctx.font = "800 62px sans-serif";
+  let y = wrap(ctx, diagnosis.has
+    ? `${region.name} ${concern.label}, AI가 동네 답을 해요`
+    : `${region.name} ${concern.label}, AI는 우리 동네를 몰라요`, 80, 220, 920, 78);
+  ctx.fillStyle = "#6b7684"; ctx.font = "500 38px sans-serif";
+  ctx.fillText(s.label, 80, y + 50);
+  ctx.fillStyle = "#191f28"; ctx.font = "800 150px sans-serif";
+  ctx.fillText(won(s.money), 76, y + 205);
+  ctx.fillStyle = "#6b7684"; ctx.font = "500 40px sans-serif";
+  ctx.fillText(`1년이면 ${won(s.money * 12)} · 시간은 한 달 ${s.hours.toFixed(0)}시간쯤`, 80, y + 275);
+  ctx.fillStyle = "#f2f4f6";
+  ctx.beginPath(); ctx.roundRect(80, 830, 920, 130, 28); ctx.fill();
+  ctx.fillStyle = "#191f28"; ctx.font = "600 36px sans-serif";
+  ctx.fillText("AI 답변 10개 중 3개는 묻지 않은 강남을 말했어요", 120, 885);
+  ctx.fillText("가격을 말한 답변은 10개 중 1개뿐이었어요", 120, 935);
+  ctx.fillStyle = "#8b95a1"; ctx.font = "500 30px sans-serif";
+  ctx.fillText("출처: GenRank.com · 2026-12-20 측정 주", 80, 1025);
+}
+function cardBlob() {
+  return new Promise(res => $("card").toBlob(res, "image/png"));
+}
+$("share-card").onclick = async () => {
+  const blob = await cardBlob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "묻지않은강남_결과카드.png"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  $("copied").textContent = "이미지를 저장했어요.";
+};
+$("share-native").onclick = async () => {
+  const blob = await cardBlob();
+  const file = new File([blob], "묻지않은강남_결과카드.png", { type: "image/png" });
+  const text = `${state.region.name} ${data.concerns[state.concernKey].label} 결과 카드예요. ${resultUrl()}`;
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: "묻지 않은 강남", text });
+    } else if (navigator.share) {
+      await navigator.share({ title: "묻지 않은 강남", text, url: resultUrl() });
+    } else {
+      await navigator.clipboard.writeText(resultUrl());
+      $("copied").textContent = "결과 링크를 복사했어요. 카톡에 붙여 넣어 보내세요.";
+    }
+  } catch (e) { /* 사용자가 취소함 */ }
+};
 $("copy").onclick = async () => {
-  await navigator.clipboard.writeText(
-    $("ending-title").innerText + "\n한 달 " + $("result-money").textContent + "\n" +
-    $("ending-body").textContent + "\n출처: GenRank.com");
-  $("copied").textContent = "복사했어요. 블로그나 SNS에 붙여 넣을 수 있어요.";
+  await navigator.clipboard.writeText(resultUrl());
+  $("copied").textContent = "결과 링크를 복사했어요. 카톡에 붙여 넣어 보내세요.";
 };
 $("ics").onclick = () => {
   const d = new Date(Date.now() + 7 * 86400000);
@@ -295,23 +361,9 @@ $("ics").onclick = () => {
   a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
   a.download = "학원상담_체크리스트.ics"; a.click();
 };
-$("share-card").onclick = () => {
-  const c = $("card"), ctx = c.getContext("2d");
-  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, 1200, 630);
-  ctx.fillStyle = "#3182f6"; ctx.font = "700 36px sans-serif";
-  ctx.fillText("묻지 않은 강남", 80, 110);
-  ctx.fillStyle = "#191f28"; ctx.font = "800 68px sans-serif";
-  ctx.fillText($("ending-title").innerText.replace("\n", " "), 80, 220);
-  ctx.font = "40px sans-serif";
-  const t = totals();
-  ctx.fillText(`한 달 ${won(t.money)} · 1년 ${won(t.money * 12)}`, 80, 330);
-  ctx.fillStyle = "#6b7684"; ctx.font = "34px sans-serif";
-  ctx.fillText("AI 답변 31.9%는 묻지 않은 강남을 말했다", 80, 430);
-  ctx.fillText("가격을 말한 답변은 9.9%뿐이었다", 80, 490);
-  ctx.font = "28px sans-serif";
-  ctx.fillText("출처: GenRank.com · 2026-12-20 측정 주", 80, 565);
-  const a = document.createElement("a");
-  a.href = c.toDataURL("image/png"); a.download = "묻지않은강남_공유카드.png"; a.click();
-  $("copied").textContent = "공유 카드를 만들었어요.";
+$("again").onclick = () => {
+  state.region = null; state.concernKey = null; scenarioKey = "local";
+  history.replaceState(null, "", "/");
+  show("region");
 };
 load();
