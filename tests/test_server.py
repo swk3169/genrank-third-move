@@ -129,3 +129,8 @@ def test_app_js_ids_exist_in_html():
         assert f'id="{el_id}"' in html, el_id
     assert "CHECKS_BY_CONCERN" in js and "nearGangnam" in js
     assert "AI는 우리 동네를 몰라요" not in js
+
+def test_sitemap_generated_from_data():
+    xml = server.sitemap_xml()
+    assert xml.count("<url>") == 681
+    assert "/map</loc>" in xml and "/r/seoul-yangcheon/testprep</loc>" in xml

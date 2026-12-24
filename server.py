@@ -334,6 +334,18 @@ def render_page(path):
     shell = shell.replace("<main>", "<main>\n" + ssr, 1)
     return 200, shell
 
+def sitemap_xml():
+    """지역·고민 주소 전부를 데이터에서 생성한다(정적 파일과 어긋나지 않게)."""
+    data = _discovery()
+    base = "https://genrank-third-move.vercel.app"
+    urls = ["/", "/map"] + [f"/c/{k}" for k in data["concerns"]]
+    urls += [f"/r/{r['slug']}" for r in data["regions"]]
+    urls += [f"/r/{r['slug']}/{k}" for r in data["regions"] for k in data["concerns"]]
+    body = "".join(f"<url><loc>{base}{u}</loc></url>" for u in urls)
+    return ('<?xml version="1.0" encoding="UTF-8"?>'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            + body + "</urlset>")
+
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
@@ -362,6 +374,9 @@ class Handler(SimpleHTTPRequestHandler):
                 regional(q.get("leaf", [""])[0], q.get("region", [""])[0]),
                 ensure_ascii=False), "application/json; charset=utf-8",
                 f"public, s-maxage={cache_seconds()}, stale-while-revalidate=86400")
+        if parsed.path == "/sitemap.xml":
+            return self._send(200, sitemap_xml(), "application/xml; charset=utf-8",
+                              "public, s-maxage=3600, stale-while-revalidate=86400")
         if parsed.path == "/map" or parsed.path.startswith(("/r/", "/c/")):
             status, body = render_page(parsed.path)
             return self._send(status, body, "text/html; charset=utf-8",
