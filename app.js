@@ -1,4 +1,5 @@
 const $ = (id) => document.getElementById(id);
+const ssr = $("ssr-summary"); if (ssr) ssr.remove();
 let data = null, diagnosis = null, scenarioKey = "local";
 const state = { region: null, concernKey: null, age: null, budget: null };
 const won = (n) => Math.round(n / 10000).toLocaleString("ko-KR") + "만 원";
@@ -71,7 +72,23 @@ function resultUrl() {
 }
 function syncUrl() {
   if (state.region && state.concernKey) history.replaceState(null, "", resultUrl());
-  const c = $("canonical"); if (c) c.href = resultUrl();
+  const c = $("canonical");
+  if (c && state.region && state.concernKey)
+    c.href = `${location.origin}/r/${state.region.slug}/${state.concernKey}`;
+}
+async function fetchJson(url, ms = 12000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal });
+    if (!r.ok) throw new Error(r.status);
+    return await r.json();
+  } finally { clearTimeout(timer); }
+}
+function nextMeasureText() {
+  const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7));
+  return `다음 측정은 일요일(${d.getMonth() + 1}월 ${d.getDate()}일)에 나와요. ` +
+    "그 뒤에 다시 보면 우리 동네 답이 생겼는지 알 수 있어요.";
 }
 
 async function load() {
@@ -79,15 +96,14 @@ async function load() {
   $("start").textContent = "동네 정보를 불러오고 있어요…";
   $("retry").hidden = true; $("mode").textContent = "";
   try {
-    const r = await fetch("/api/snapshot");
-    if (!r.ok) throw new Error(r.status);
-    data = await r.json();
+    data = await fetchJson("/api/snapshot");
     $("week").textContent = data.week_start + " 측정 주";
     $("map-week").textContent = data.week_start + " 측정 주";
     renderRegions(""); renderConcerns(); renderRefine(); renderChecks();
     $("start").disabled = false;
     $("map-open-hero").disabled = false;
     $("start").textContent = "우리 동네 확인하기";
+    showSaved();
     applyRoute();
   } catch (e) {
     $("start").textContent = "잠시 뒤 다시 열어주세요";
@@ -99,8 +115,8 @@ async function load() {
 function applyRoute() {
   const parts = location.pathname.split("/").filter(Boolean);
   const q = new URLSearchParams(location.search);
-  if (q.get("age")) state.age = Number(q.get("age"));
-  if (q.get("budget")) state.budget = Number(q.get("budget"));
+  if (AGES.some(([v]) => v === Number(q.get("age")))) state.age = Number(q.get("age"));
+  if (BUDGETS.some(([v]) => v === Number(q.get("budget")))) state.budget = Number(q.get("budget"));
   if (["local", "gangnam", "online", "make"].includes(q.get("way"))) scenarioKey = q.get("way");
   let regionSlug = null, concernKey = null;
   if (parts[0] === "r") { regionSlug = parts[1]; concernKey = parts[2]; }
@@ -113,6 +129,16 @@ function applyRoute() {
   else if (state.concernKey) show("region");
 }
 
+function showSaved() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("gangnam-last") || "null");
+    if (!saved || !data.regions.some(r => r.slug === saved.region)) return;
+    const b = $("saved");
+    b.textContent = `지난번 결과 다시 보기 · ${saved.regionName} ${saved.concernLabel}`;
+    b.hidden = false;
+    b.onclick = () => { location.href = `/r/${saved.region}/${saved.concern}`; };
+  } catch (e) { /* 저장 공간을 쓸 수 없어도 계속 진행 */ }
+}
 function pickRegion(reg) {
   state.region = reg;
   if (state.concernKey) { renderResult(); show("result"); }
@@ -222,6 +248,7 @@ function renderMap() {
   $("map-message").textContent =
     `전국 ${total}곳 중 ${concern.regional_regions}곳에만 동네 답이 있어요. ` +
     `서울 25개 구는 ${concern.seoul_districts}곳이에요. 파란 점을 눌러보세요.`;
+  $("map-source-link").href = `https://www.genrank.com/ko-kr/c/${concern.key}`;
   $("map-seoul-label").textContent =
     `서울 25개 구 크게 보기 · 동네 답 ${concern.seoul_districts}곳`;
 
@@ -304,19 +331,30 @@ function renderRefine() {
   chipRow($("age-chips"), AGES, state.age, (v) => { state.age = v; renderResult(false); });
   chipRow($("budget-chips"), BUDGETS, state.budget, (v) => { state.budget = v; renderResult(false); });
 }
+function checkKey() {
+  return state.region && state.concernKey
+    ? `gangnam-checks-${state.region.slug}-${state.concernKey}` : null;
+}
 function renderChecks() {
   const box = $("checklist"); box.innerHTML = "";
-  CHECKS.forEach((c) => {
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem(checkKey() || "") || "[]"); } catch (e) {}
+  CHECKS.forEach((c, i) => {
     const label = document.createElement("label");
-    label.className = "check";
-    label.innerHTML = `<input type="checkbox"><span>${c}</span>`;
+    label.className = "check" + (saved.includes(i) ? " done" : "");
+    label.innerHTML = `<input type="checkbox"${saved.includes(i) ? " checked" : ""}><span>${c}</span>`;
     label.querySelector("input").onchange = (e) => {
       label.classList.toggle("done", e.target.checked);
-      const done = box.querySelectorAll("input:checked").length;
-      $("check-progress").textContent = done ? `${done} / ${CHECKS.length} 확인했어요.` : "";
+      const doneIdx = [...box.querySelectorAll("input")]
+        .map((el, j) => el.checked ? j : -1).filter(j => j >= 0);
+      $("check-progress").textContent = doneIdx.length
+        ? `${doneIdx.length} / ${CHECKS.length} 확인했어요.` : "";
+      try { if (checkKey()) localStorage.setItem(checkKey(), JSON.stringify(doneIdx)); } catch (err) {}
     };
     box.appendChild(label);
   });
+  const done = box.querySelectorAll("input:checked").length;
+  $("check-progress").textContent = done ? `${done} / ${CHECKS.length} 확인했어요.` : "";
 }
 
 function baseFee() {
@@ -375,7 +413,7 @@ function renderResult(scroll = true) {
         <p id="regional-entities">동네 답변에서 이름이 나온 곳을 읽고 있어요.</p>
         <p class="links"><a href="https://www.genrank.com/ko-kr/c/${concern.key}/r/${region.slug}">동네 페이지 보기</a> ·
         <a href="https://www.genrank.com/ko-kr/q/${concern.key}--${region.slug}">질문 페이지 보기</a></p>
-        <p>출처: GenRank.com</p></div>`
+        <p>출처: GenRank.com · ${data.week_start} 측정 주</p></div>`
     : `<div class="diag-card">
         <span class="badge">우리 동네 답이 없어요</span>
         <h2>${region.name} ${concern.label},<br>AI는 전국 답을 해요</h2>
@@ -383,7 +421,7 @@ function renderResult(scroll = true) {
         <p>전국 답변에서 이름이 많이 나온 곳</p>
         <div class="leaders">${leaders}</div>
         <p class="links"><a href="https://www.genrank.com/ko-kr/c/${concern.key}">카테고리 페이지 보기</a></p>
-        <p>출처: GenRank.com</p></div>`;
+        <p>출처: GenRank.com · ${data.week_start} 측정 주</p></div>`;
   if (has) loadRegional(concern, region);
 
   const tabs = $("scenario-tabs"); tabs.innerHTML = "";
@@ -410,6 +448,19 @@ function renderResult(scroll = true) {
         : `예산 ${won(state.budget)} 안에 들어요.`)
     : "";
   renderRefine();
+  renderChecks();
+  $("naver-map").href = "https://map.naver.com/p/search/" +
+    encodeURIComponent(`${region.name} ${concern.label}`);
+  $("naver-map").textContent = `네이버 지도에서 ${region.name} ${concern.label} 찾기`;
+  $("data-mode").textContent = data.mode === "live"
+    ? "이번 주 측정을 GenRank.com API로 다시 읽어 계산했어요. 다음 측정이 나오면 자동으로 갱신돼요."
+    : "저장해 둔 측정 결과로 보여주고 있어요. 측정 주는 위에 적어 두었어요.";
+  $("next-measure").textContent = nextMeasureText();
+  try {
+    localStorage.setItem("gangnam-last", JSON.stringify({
+      region: region.slug, regionName: region.name,
+      concern: state.concernKey, concernLabel: concern.label, week: data.week_start }));
+  } catch (e) { /* 저장 실패해도 결과는 그대로 */ }
   drawCard(s);
   syncUrl();
   if (scroll) window.scrollTo({ top: 0 });
@@ -417,13 +468,15 @@ function renderResult(scroll = true) {
 
 async function loadRegional(concern, region) {
   try {
-    const r = await fetch(`/api/regional?leaf=${encodeURIComponent(concern.key)}&region=${encodeURIComponent(region.slug)}`);
-    const d = await r.json();
+    const d = await fetchJson(`/api/regional?leaf=${encodeURIComponent(concern.key)}&region=${encodeURIComponent(region.slug)}`);
     const el = $("regional-entities");
     if (!el) return;
     if (d.entities && d.entities.length) {
       el.innerHTML = "동네 답변에서 이름이 나온 곳<br><strong>" +
-        d.entities.map(e => e.name).join(", ") + "</strong>";
+        d.entities.map(e => e.slug
+          ? `<a href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(e.slug)}">${e.name}</a>`
+          : e.name).join(", ") + "</strong>" +
+        (d.week_start ? `<br>출처: GenRank.com · ${d.week_start} 측정 주` : "");
     } else el.textContent = "동네 페이지에서 직접 확인할 수 있어요.";
   } catch (e) {
     const el = $("regional-entities");
@@ -487,22 +540,43 @@ $("share-native").onclick = async () => {
     } else if (navigator.share) {
       await navigator.share({ title: "묻지 않은 강남", text, url: resultUrl() });
     } else {
-      await navigator.clipboard.writeText(resultUrl());
-      $("copied").textContent = "결과 링크를 복사했어요. 카톡에 붙여 넣어 보내세요.";
+      await copyText(resultUrl(), "결과 링크를 복사했어요. 카톡에 붙여 넣어 보내세요.");
     }
   } catch (e) { /* 사용자가 취소함 */ }
 };
-$("copy").onclick = async () => {
-  await navigator.clipboard.writeText(resultUrl());
-  $("copied").textContent = "결과 링크를 복사했어요. 카톡에 붙여 넣어 보내세요.";
-};
+async function copyText(text, okMsg) {
+  try {
+    await navigator.clipboard.writeText(text);
+    $("copied").textContent = okMsg;
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); $("copied").textContent = okMsg; }
+    catch (err) { $("copied").textContent = "복사가 안 됐어요. 주소창의 링크를 길게 눌러 복사해 주세요."; }
+    ta.remove();
+  }
+}
+$("copy").onclick = () => copyText(resultUrl(),
+  "결과 링크를 복사했어요. 카톡에 붙여 넣어 보내세요.");
+$("copy-questions").onclick = () => copyText(
+  `${state.region.name} ${data.concerns[state.concernKey].label} 상담 전에 확인할 것\n` +
+  CHECKS.map((c, i) => `${i + 1}. ${c}`).join("\n") +
+  `\n결과 카드: ${resultUrl()}`,
+  "상담 질문을 복사했어요. 메모장이나 카톡에 붙여 넣어 두세요.");
 $("ics").onclick = () => {
   const d = new Date(Date.now() + 7 * 86400000);
   const stamp = d.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+  const monday = new Date(); monday.setDate(monday.getDate() + ((8 - monday.getDay()) % 7 || 7));
+  monday.setHours(9, 0, 0, 0);
+  const stamp2 = monday.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
   const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:genrank-" + Date.now(),
     "DTSTAMP:" + stamp, "DTSTART:" + stamp,
     "SUMMARY:학원 상담 - 가격·환불·통학·또래 확인",
     "DESCRIPTION:AI가 말하지 않은 것 확인: " + CHECKS.join(" / "),
+    "END:VEVENT", "BEGIN:VEVENT", "UID:genrank-recheck-" + Date.now(),
+    "DTSTAMP:" + stamp, "DTSTART:" + stamp2,
+    "SUMMARY:묻지 않은 강남 - 다음 측정에서 우리 동네 답이 생겼는지 다시 보기",
+    "DESCRIPTION:" + resultUrl(),
     "END:VEVENT", "END:VCALENDAR"].join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));

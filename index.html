@@ -12,6 +12,10 @@
 <meta property="og:image" content="https://genrank-third-move.vercel.app/og.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="묻지 않은 강남 — 우리 동네 대신 강남이 나와요">
+<meta name="twitter:description" content="강남을 묻지 않았는데도 AI 답변 31.9%가 강남·대치·목동을 말했어요.">
+<meta property="og:locale" content="ko_KR">
+<meta name="theme-color" content="#3182f6">
 <link rel="canonical" id="canonical" href="https://genrank-third-move.vercel.app/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
@@ -30,13 +34,15 @@
       <p class="eyebrow">학원 고르기 전에, 이것만 알아두세요</p>
       <h1>AI에게 학원을 물으면<br>우리 동네 대신<br><span class="hl">강남이 나와요</span></h1>
       <p class="sub">강남을 묻지 않았는데도요.<br>학원비는 얼마인지도 거의 말해주지 않아요.</p>
-      <div class="proof">
-        <p><strong>답변 10개 중 3개</strong>가 강남·대치·목동을 말했어요 <span>(31.9%)</span></p>
-        <p><strong>가격을 말한 답변</strong>은 10개 중 1개뿐이었어요 <span>(9.9%)</span></p>
+      <div class="proof" aria-label="분석 결과">
+        <div class="proof-row"><span>교육 질문 91개에서<br>강남을 물은 횟수</span><strong>0번</strong></div>
+        <div class="proof-row"><span>그런데 AI 답변 546개 중<br>강남·대치·목동을 말한 답변</span><strong>174개</strong></div>
+        <p class="proof-note">답변 10개 중 3개(31.9%)예요. 가격 숫자를 말한 답변은 10개 중 1개(9.9%)뿐이었어요.</p>
       </div>
       <p class="hint">동네와 고민, 딱 두 가지만 고르면<br>우리 집 결과 카드가 바로 나와요.</p>
       <div class="cta-wrap">
         <button class="cta" id="start" type="button" disabled>동네 정보를 불러오고 있어요…</button>
+        <button class="ghost saved" id="saved" type="button" hidden></button>
         <button class="ghost map-open" id="map-open-hero" type="button" disabled>지도에서 보기</button>
         <button class="ghost retry" id="retry" type="button" hidden>다시 불러오기</button>
         <p class="fine">AI 답변 546개를 직접 분석했어요 · 출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> · <span id="week">2026-12-20 측정 주</span></p>
@@ -109,6 +115,8 @@
       <p class="sub small">아래 카드가 그대로 보여요. 다운로드하지 않아도 돼요.</p>
       <canvas id="card" class="share-preview" width="1080" height="1080" role="img" aria-label="공유 카드 미리보기"></canvas>
       <div class="actions">
+        <a class="ghost link-button" id="naver-map" href="https://map.naver.com/p/search/%ED%95%99%EC%9B%90" target="_blank" rel="noopener">네이버 지도에서 우리 동네 학원 찾기</a>
+        <button class="ghost" id="copy-questions" type="button">상담할 때 물어볼 것 복사하기</button>
         <button class="cta" id="share-native" type="button">카드 보내기</button>
         <button class="ghost" id="share-card" type="button">이미지로 저장하기</button>
         <button class="ghost" id="copy" type="button">결과 링크 복사</button>
@@ -134,11 +142,14 @@
           <li>입시학원 지역 질문이 있는 지역은 전국 84곳 중 대구 1곳, 서울 25개 구는 0곳</li>
         </ul>
         <p>AI 추천 순위는 품질이나 판매 순위가 아니에요.</p>
+        <p id="data-mode"></p>
+        <p id="next-measure"></p>
         <p>출처: GenRank.com · <a href="https://www.genrank.com/ko-kr/c/services-education">교육 서비스 카테고리</a></p>
       </details>
     </section>
   </main>
 </div>
+<noscript><p style="padding:0 24px">결과 카드를 보려면 자바스크립트를 켜 주세요. 위 요약과 GenRank.com 링크는 그대로 볼 수 있어요.</p></noscript>
 <script src="/app.js"></script>
 </body>
 </html>

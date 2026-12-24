@@ -48,3 +48,59 @@ def test_map_view():
     for reg in d["regions"]:
         assert reg["slug"] in js, reg["slug"]
     assert "/map" in (root / "vercel.json").read_text(encoding="utf-8")
+
+def test_ssr_pages_have_own_meta_and_body():
+    status, body = server.render_page("/r/seoul-yangcheon/testprep")
+    assert status == 200
+    assert "<title>양천구 입시학원" in body
+    assert 'rel="canonical" id="canonical" href="https://genrank-third-move.vercel.app/r/seoul-yangcheon/testprep"' in body
+    assert "AI는 전국 답을 해요" in body and "출처: GenRank.com" in body
+    assert "genrank.com/ko-kr/c/services-education-test-prep" in body
+    status, body = server.render_page("/r/daegu/testprep")
+    assert status == 200 and "AI가 동네 답을 해요" in body
+    assert "genrank.com/ko-kr/q/services-education-test-prep--daegu" in body
+    status, body = server.render_page("/map")
+    assert status == 200 and "서울 25개 구 중 0곳" in body
+    status, body = server.render_page("/c/english")
+    assert status == 200 and "영어학원" in body and "54곳" in body
+    status, _ = server.render_page("/r/nope/testprep")
+    assert status == 404
+    status, _ = server.render_page("/r/seoul-yangcheon/nope")
+    assert status == 404
+
+def test_cache_until_next_measurement():
+    from datetime import datetime
+    # 2026-12-24 목요일 -> 다음 월요일 12-28 00:00 KST까지
+    secs = server.cache_seconds(datetime(2026, 12, 24, 12, 0, tzinfo=server.KST))
+    assert secs == 3 * 86400 + 12 * 3600, secs
+    assert 3600 <= server.cache_seconds() <= 7 * 86400
+
+def test_analyze_answers_recomputes_discovery():
+    results = [
+        {"week_start": "2026-12-20", "question": {"text": "영어학원 추천해 줘"},
+         "responses": [{"response_text": "강남 대치 학원이 좋아요. 월 50만원입니다."},
+                       {"response_text": "동네 학원을 보세요."}]},
+        {"week_start": "2026-12-13", "question": {"text": "옛 질문"},
+         "responses": [{"response_text": "강남"}]},
+    ]
+    week, stats = server.analyze_answers(results)
+    assert week == "2026-12-20"
+    assert stats["education_questions"] == 1 and stats["education_answers"] == 2
+    assert stats["questions_mentioning_gangnam"] == 0
+    assert stats["answers_mentioning_gangnam"] == 1 and stats["gangnam_pct"] == 50.0
+    assert stats["answers_with_price"] == 1
+
+def test_regional_rejects_unknown_slug():
+    d = server.regional("nope", "seoul-yangcheon")
+    assert d["entities"] == [] and "error" in d
+
+def test_next_actions_and_return_reason_in_app():
+    root = Path(__file__).parent.parent
+    html = (root / "index.html").read_text(encoding="utf-8")
+    js = (root / "app.js").read_text(encoding="utf-8")
+    assert "0번" in html and "174개" in html
+    assert "네이버 지도에서" in html and "상담할 때 물어볼 것 복사하기" in html
+    assert "gangnam-last" in js and "지난번 결과 다시 보기" in js
+    assert "다음 측정은 일요일" in js
+    assert "/map</loc>" in (root / "sitemap.xml").read_text(encoding="utf-8")
+    assert "api/page" in (root / "vercel.json").read_text(encoding="utf-8")
